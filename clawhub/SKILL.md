@@ -1,7 +1,7 @@
 ---
 name: Money Router
 slug: money-router
-description: Find the cheapest way to send money between any two currencies. Compares 22+ crypto exchanges and 19 remittance providers in real-time. Free, open source, no affiliate fees.
+description: Find the cheapest way to send money between any two currencies. Compares 22+ crypto exchanges live, central-bank reference rates, and remittance services by their published fees. Free, open source, no affiliate fees.
 author: Coinnect
 version: 1.0.0
 homepage: https://coinnect.bot

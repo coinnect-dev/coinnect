@@ -32,7 +32,7 @@ I18N['ar']={
   sponsor_gh:'❤️ رعاية على GitHub',buy_coffee:'☕ اشترِ لي قهوة',read_wp:'📄 اقرأ الورقة البيضاء',
   view_gh:'عرض على GitHub ←',
   open_source:'بروتوكول مفتوح · رخصة MIT · نرسم خريطة مسارات المال على الإنترنت',
-  footer_rates:'تتجدد الأسعار كل 3 دقائق',footer_nofunds:'Coinnect لا يحتجز أموالك أبداً',
+  footer_rates:'تتجدد الأسعار كل 5 دقائق',footer_nofunds:'Coinnect لا يحتجز أموالك أبداً',
   footer_notrack:'تعطيل التتبع',footer_disclaimer:'إخلاء مسؤولية',cookie_understood:'مفهوم',
   cookie_text:'نستخدم Google Analytics لفهم كيفية استخدام الناس لـ Coinnect. لا تُباع بيانات شخصية.',
   cookie_decline:'رفض التحليل',cookie_accept:'قبول',
@@ -60,7 +60,7 @@ I18N['ar']={
   miguel_ps:'ملاحظة — أتمنّى أيضاً الانخراط في مشروع تشجير. أحبّ الطبيعة حقاً. إن كان لديك أرض تودّ زراعتها من جديد، تواصل معي — لنفكّر معاً في كيفية تأمين الموارد اللازمة. 🌱',
   step_convert:'تحويل {from} إلى {to} عبر {via}',step_you_give:'ترسل: {amount} {currency}',step_you_get:'تستلم: ≈{amount} {currency}',step_fee:'رسوم: {fee}%',step_time:'الوقت: ≈{time}',
   ds_title:'أكثر من 30 مصدر بيانات',ds_sub:'كل بحث يتحقق من جميع المصادر. بدون عمولات إحالة أو هوامش مخفية.',
-  badge_live:'سعر مباشر',badge_live_desc:'واجهة برمجة الصرافة، يُحدَّث كل ~3 دقائق',
+  badge_live:'سعر مباشر',badge_live_desc:'واجهة برمجة الصرافة، يُحدَّث كل ~5 دقائق',
   badge_official:'رسمي',badge_official_desc:'سعر البنك المركزي / الدولة',
   badge_reference:'مرجعي',badge_reference_desc:'مُجمِّع بيانات السوق',
   badge_estimated:'تقديري',badge_estimated_desc:'جداول رسوم منشورة',
@@ -74,4 +74,5 @@ I18N['ar']={
   step_narrative_send:'أرسل',step_narrative_then:'ثم سلّم',step_narrative_finally:'أخيراً، أرسل',
   step_narrative_receive:'يستلم',step_narrative_in:'في',step_by_step:'خطوة بخطوة',
   key_error_rate:'تم إنشاء عدد كبير من المفاتيح من اتصالك. حاول مجدداً بعد ساعة.',key_error_net:'تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مجدداً.',
+  nav_about:"حول",back_app:"→ العودة إلى التطبيق",cta_quote:"جرّب عرض سعر مباشر",cta_x402:"ادفع لكل طلب عبر x402",page_en_only:"هذه الصفحة بالإنجليزية. القائمة والأزرار تتبع اللغة التي تختارها.",
 };

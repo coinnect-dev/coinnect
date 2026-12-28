@@ -5,15 +5,19 @@ Generates lightweight HTML with inline CSS, JSON-LD structured data, OG tags,
 canonical URLs, and hreflang tags. No JavaScript required to render content.
 """
 
+from coinnect import REFRESH_INTERVAL_S, alerts
 import html
 import json
+import re
 import time
 import logging
 from datetime import datetime, UTC
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
-from coinnect.routing.engine import Edge, build_quote, QuoteResult
+from coinnect.routing.engine import Edge, build_quote, executable_edges, QuoteResult
+from coinnect.routing.roles import is_executable
 
 logger = logging.getLogger(__name__)
 
@@ -232,32 +236,16 @@ CURRENCY_COUNTRIES: dict[str, str] = {
 # ── HTML cache ────────────────────────────────────────────────────────────────
 
 _html_cache: dict[str, tuple[float, str]] = {}
-CACHE_TTL = 180  # 3 minutes
+CACHE_TTL = REFRESH_INTERVAL_S  # pages follow the rate refresh
 
-# ── Reference provider filter (keep in sync with api/routes.py) ──────────────
+# ── Reference provider filter: roles live in routing/roles.py ──────────────────
 
-REFERENCE_PROVIDERS = {
-    # FX reference data (not transfer services)
-    "Market rate", "ECB (reference)", "FloatRates", "x-rates.com (mid-market)",
-    "Yadio (P2P)", "CoinGecko (market)",
-    # Central bank official rates (reference only, not transfer services)
-    "BCB PTAX (BR)", "Banxico (MX)", "TRM (CO)", "TCMB (TR)", "NBP (PL)", "CNB (CZ)",
-    "NBU (UA)", "NBG (GE)", "BOI (IL)", "BNR (RO)", "NRB (NP)",
-    # Argentina parallel market rates
-    "Blue market (AR)", "Official (AR)", "Dolar Blue (AR)", "MEP (AR)", "CCL (AR)",
-    # Other
-    "Parallel (LB)",
-}
+UMAMI_TAG = '<script defer src="https://stats.ndns.club/script.js" data-website-id="4c7cc1e2-5850-428f-b8dd-9f2af0b5dba2"></script>'
 
 
 def _is_reference_provider(via: str) -> bool:
-    """Check if a provider is reference-only (pure data source, not a transfer service)."""
-    if via in REFERENCE_PROVIDERS:
-        return True
-    # CriptoYa individual exchanges: e.g. "ripio (AR)", "belo (AR)", etc.
-    if via.endswith(" (AR)"):
-        return True
-    return False
+    """True for anything that is not a venue (published rates, unclassified sources)."""
+    return not is_executable(via)
 
 
 def _filter_real_edges(edges: list[Edge]) -> list[Edge]:
@@ -274,8 +262,32 @@ def _cache_get(key: str) -> str | None:
     return None
 
 
+# Pages by amount make the set of keys open-ended, so the cache keeps only the newest pages.
+CACHE_MAX_PAGES = 400
+
+
 def _cache_set(key: str, content: str) -> None:
+    _html_cache.pop(key, None)  # a rewritten page goes back to the end: dict order is age order
     _html_cache[key] = (time.monotonic(), content)
+    while len(_html_cache) > CACHE_MAX_PAGES:
+        del _html_cache[next(iter(_html_cache))]
+
+
+# ── Amounts in a URL ──────────────────────────────────────────────────────────
+
+_AMOUNT_RE = re.compile(r"\d{1,10}(\.\d{1,2})?")
+
+
+def parse_amount(text: str) -> float | None:
+    """The amount of /send/mx/us/mxn/usd/1000, or None when it is not a positive plain number."""
+    if not _AMOUNT_RE.fullmatch(text):
+        return None
+    return float(text) or None
+
+
+def format_amount(amount: float) -> str:
+    """1000 -> '1000', 12.5 -> '12.50', 5000000 -> '5000000' (never '5e+06')."""
+    return f"{amount:.0f}" if amount == int(amount) else f"{amount:.2f}"
 
 
 # ── Shared HTML fragments ─────────────────────────────────────────────────────
@@ -329,10 +341,10 @@ def _base_style() -> str:
     .footer a{color:#06b6d4;text-decoration:none}
     .breadcrumb{font-size:.82rem;color:#94a3b8;margin-bottom:1rem}
     .breadcrumb a{color:#06b6d4;text-decoration:none}
-    .corridor-link{display:inline-block;padding:.3rem .7rem;margin:.25rem;border:1px solid #e2e8f0;
+    .corridor-link{display:inline-flex;align-items:center;min-height:44px;padding:.3rem .7rem;margin:.25rem;border:1px solid #e2e8f0;
                    border-radius:8px;text-decoration:none;color:#334155;font-size:.85rem;background:#fff}
     .corridor-link:hover{border-color:#06b6d4;color:#06b6d4;background:#f0fdfe}
-    @media(max-width:600px){h1{font-size:1.4rem}.container{padding:1rem}th,td{padding:.4rem .5rem}}
+    @media(max-width:600px){h1{font-size:1.4rem}.container{padding:1rem}th,td{padding:.4rem .5rem}.card{padding:1rem}table{display:block;overflow-x:auto}}
     """
 
 
@@ -344,15 +356,35 @@ def _nav_html() -> str:
 
 
 def _footer_html() -> str:
+    alerts_link = '<a href="/alerts">Rate alerts</a> &middot;' if alerts.enabled() else ""
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     return f"""<footer class="footer">
-  <p>Rates updated every 3 minutes. Last render: {html.escape(now)}</p>
+  <p>Rates updated every 5 minutes. Last render: {html.escape(now)}</p>
   <p>Mission-driven. No affiliate fees. Open data (CC-BY 4.0).</p>
   <p><a href="/">Home</a> &middot; <a href="/exchanges">Exchanges</a> &middot;
      <a href="/explore">Corridors</a> &middot; <a href="/whitepaper">Whitepaper</a> &middot;
-     <a href="/docs">API Docs</a> &middot; <a href="/sitemap.xml">Sitemap</a></p>
+     <a href="/docs">API Docs</a> &middot; {alerts_link}
+     <a href="/report">Report a problem</a> &middot; <a href="/sitemap.xml">Sitemap</a></p>
   <p>&copy; {datetime.now(UTC).year} <a href="{BASE_URL}">Coinnect</a> — The open map for global money</p>
 </footer>"""
+
+
+def _country_code_for(currency: str) -> str | None:
+    """ISO code of the first country of COUNTRY_DATA that uses this currency."""
+    return next((c["flag"].lower() for c in COUNTRY_DATA.values() if c["currency"] == currency), None)
+
+
+def _amount_links_html(from_c: str, to_c: str, amount: float, default_amount: float,
+                       countries: tuple[str, str] | None) -> str:
+    """Links to the same corridor for other amounts; empty when a currency has no country page."""
+    src, dst = countries or (_country_code_for(from_c), _country_code_for(to_c))
+    if not src or not dst:
+        return ""
+    links = "".join(
+        f'<a class="corridor-link" rel="nofollow" href="/send/{src}/{dst}/{from_c.lower()}/{to_c.lower()}/{format_amount(a)}">'
+        f"{a:,.0f} {html.escape(from_c)}</a> "
+        for a in (default_amount * k for k in (0.2, 1, 2, 10)) if a != amount)
+    return f'<div class="card"><h3 style="margin-top:0">Another amount</h3><p>{links}</p></div>'
 
 
 # ── Corridor page rendering ──────────────────────────────────────────────────
@@ -377,12 +409,18 @@ def _route_rows_html(result: QuoteResult, to_currency: str) -> str:
 
 
 def render_corridor_page(
-    from_c: str, to_c: str, edges: list[Edge],
+    from_c: str, to_c: str, edges: list[Edge], amount: float | None = None,
+    countries: tuple[str, str] | None = None,
 ) -> str:
-    """Render a full SSR corridor page for /send/{from}-to-{to}."""
+    """Render a full SSR corridor page for /send/{from}-to-{to}.
+
+    With ``amount`` and ``countries`` (lowercase ISO codes) it is the page of
+    /send/mx/us/mxn/usd/1000: same page for that amount, whose canonical URL stays the corridor's.
+    """
     from_c = from_c.upper()
     to_c = to_c.upper()
-    amount = DEFAULT_AMOUNTS.get(from_c, 500)
+    default_amount = DEFAULT_AMOUNTS.get(from_c, 500)
+    amount = amount or default_amount
     from_name = html.escape(CURRENCY_NAMES.get(from_c, from_c))
     to_name = html.escape(CURRENCY_NAMES.get(to_c, to_c))
     from_country = html.escape(CURRENCY_COUNTRIES.get(from_c, from_c))
@@ -394,7 +432,7 @@ def render_corridor_page(
     edges = _filter_real_edges(edges)
 
     # Build quote
-    result = build_quote(edges, from_c, to_c, amount)
+    result = build_quote(executable_edges(edges, from_c, to_c), from_c, to_c, amount)
     has_routes = bool(result.routes)
 
     # Build routes table
@@ -405,7 +443,7 @@ def render_corridor_page(
         best_via = html.escape(" > ".join(s.via for s in best.steps))
         best_receive = f"{best.they_receive:,.2f}"
         table_html = f"""<div class="card">
-<h2>Best routes for {amount:g} {html.escape(from_c)} to {html.escape(to_c)} today</h2>
+<h2>Best routes for {format_amount(amount)} {html.escape(from_c)} to {html.escape(to_c)} today</h2>
 <table>
   <thead><tr><th>Route</th><th>Path</th><th>Fee</th><th>Recipient gets</th><th>Time</th></tr></thead>
   <tbody>{rows_html}</tbody>
@@ -414,22 +452,22 @@ def render_corridor_page(
         meta_desc = (
             f"Send {html.escape(from_c)} to {html.escape(to_c)} cheaply. "
             f"Best rate today: {best_cost} fee via {best_via}. "
-            f"{amount:g} {html.escape(from_c)} = {best_receive} {html.escape(to_c)}. "
+            f"{format_amount(amount)} {html.escape(from_c)} = {best_receive} {html.escape(to_c)}. "
             f"Compare {len(result.routes)} routes across crypto, Wise, and remittance providers."
         )
         og_desc = (
             f"Cheapest: {best_cost} via {best_via}. "
-            f"Send {amount:g} {html.escape(from_c)}, receive {best_receive} {html.escape(to_c)}."
+            f"Send {format_amount(amount)} {html.escape(from_c)}, receive {best_receive} {html.escape(to_c)}."
         )
     else:
         table_html = f"""<div class="card">
 <h2>Routes for {html.escape(from_c)} to {html.escape(to_c)}</h2>
-<p>No live routes available right now. Rates refresh every 3 minutes — check back soon or
+<p>No live routes available right now. Rates refresh every 5 minutes — check back soon or
 <a href="/?from={html.escape(from_c)}&to={html.escape(to_c)}" rel="nofollow">try the interactive search</a>.</p>
 </div>"""
         meta_desc = (
             f"Send {html.escape(from_c)} to {html.escape(to_c)} — compare routes across "
-            f"crypto exchanges, Wise, and traditional remittance. Updated every 3 minutes."
+            f"crypto exchanges, Wise, and traditional remittance. Updated every 5 minutes."
         )
         og_desc = meta_desc
         best_cost = "N/A"
@@ -457,6 +495,10 @@ def render_corridor_page(
             "feesAndCommissionsSpecification": f"Best rate: {best_cost} total fee",
         }
 
+    amount_links_html = _amount_links_html(from_c, to_c, amount, default_amount, countries)
+    alert_html = (f'\n  Waiting for a better rate? <a href="/alerts?from={html.escape(from_c)}&amp;to={html.escape(to_c)}'
+                  f'&amp;amount={format_amount(amount)}" rel="nofollow">Set an alert</a>.') if alerts.enabled() else ""
+
     # Related corridors
     related = []
     for fc, tc in TOP_CORRIDORS:
@@ -473,7 +515,7 @@ def render_corridor_page(
     howto_html = f"""<div class="card">
 <h2>How to send {html.escape(from_c)} to {html.escape(to_c)} cheaply</h2>
 <ol style="padding-left:1.5rem;color:#475569">
-<li style="margin:.5rem 0"><strong>Compare routes above</strong> — Coinnect checks crypto exchanges, Wise, Western Union, and more every 3 minutes.</li>
+<li style="margin:.5rem 0"><strong>Compare routes above</strong> — Coinnect checks crypto exchanges, Wise, Western Union, and more every 5 minutes.</li>
 <li style="margin:.5rem 0"><strong>Pick the cheapest path</strong> — Some routes use crypto as a bridge (e.g. buy USDC, send, sell). Others are direct bank transfers.</li>
 <li style="margin:.5rem 0"><strong>Execute it yourself</strong> — Coinnect never touches your money. Follow the step-by-step instructions for your chosen route.</li>
 </ol>
@@ -488,7 +530,7 @@ def render_corridor_page(
 <h3>Does Coinnect transfer my money?</h3>
 <p>No. Coinnect is a comparison engine. It finds the cheapest route and gives you step-by-step instructions to execute it yourself on the actual platforms (Wise, Binance, Coinbase, etc.).</p>
 <h3>How often are rates updated?</h3>
-<p>Every 3 minutes. Rates are pulled live from 15+ exchanges and remittance providers.</p>
+<p>Every 5 minutes. Rates are pulled live from 15+ exchanges and remittance providers.</p>
 <h3>Is Coinnect free?</h3>
 <p>Yes. Free for personal use, no affiliate fees, open source. <a href="/">Use the interactive search</a> for any amount.</p>
 </div>"""
@@ -519,7 +561,7 @@ def render_corridor_page(
                 "name": "How often are rates updated?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Every 3 minutes. Rates are pulled live from 15+ exchanges and remittance providers.",
+                    "text": "Every 5 minutes. Rates are pulled live from 15+ exchanges and remittance providers.",
                 },
             },
         ],
@@ -540,7 +582,7 @@ def render_corridor_page(
             f'    Right now: The cheapest route is {best_via} &mdash; {best_cost} fee.\n'
             f'  </p>\n'
             f'  <p style="font-size:14px;color:#4b5563;margin:8px 0 0">\n'
-            f'    Send {amount:g} {html.escape(from_c)}, recipient gets {best_receive} '
+            f'    Send {format_amount(amount)} {html.escape(from_c)}, recipient gets {best_receive} '
             f'{html.escape(to_c)}. Updated {now_str}.\n'
             f'  </p>\n'
             f'</div>'
@@ -553,7 +595,7 @@ def render_corridor_page(
         '<div class="card">\n'
         '<h2>How we calculate these rates</h2>\n'
         '<p>Coinnect pulls live rates from exchange APIs (Binance, Kraken, Coinbase, Wise, and others) '
-        'every 3 minutes. For providers without live APIs, we use published fee schedules verified '
+        'every 5 minutes. For providers without live APIs, we use published fee schedules verified '
         'quarterly against World Bank data. Total cost includes exchange rate markup + transfer fees. '
         'Routes are ranked by total cost to the recipient &mdash; never by partnerships or commissions. '
         '<a href="/whitepaper">Read our methodology</a>.</p>\n'
@@ -593,6 +635,7 @@ def render_corridor_page(
   <script type="application/ld+json">{json.dumps(faq_ld)}</script>
   <script type="application/ld+json">{json.dumps(breadcrumb_ld)}</script>
   <style>{_base_style()}</style>
+  {UMAMI_TAG}
 </head>
 <body>
 {_nav_html()}
@@ -601,14 +644,16 @@ def render_corridor_page(
     <a href="/">Home</a> &rsaquo; <a href="/send/{from_c.lower()}-to-{to_c.lower()}">Send {html.escape(from_c)} to {html.escape(to_c)}</a>
   </nav>
   <h1>Send Money to {to_country} from {from_country} — Find the Best {html.escape(from_c)} to {html.escape(to_c)} Rate</h1>
-  <time datetime="{now_iso}" style="font-size:12px;color:#9ca3af">Last updated: {now_str} &middot; Refreshes every 3 minutes</time>
-  <p class="subtitle">Compare the cheapest ways to send money from {from_country} to {to_country}. {html.escape(from_c)} to {html.escape(to_c)} rates updated every 3 minutes across 15+ providers.</p>
+  <time datetime="{now_iso}" style="font-size:12px;color:#9ca3af">Last updated: {now_str} &middot; Refreshes every 5 minutes</time>
+  <p class="subtitle">Compare the cheapest ways to send money from {from_country} to {to_country}. {html.escape(from_c)} to {html.escape(to_c)} rates updated every 5 minutes across 15+ providers.</p>
 
   {answer_box}
   {table_html}
+  {amount_links_html}
+  <p style="font-size:.88rem">Did the provider show you a different price? <a href="/report?from={html.escape(from_c)}&amp;to={html.escape(to_c)}" rel="nofollow">Report a problem</a>.{alert_html}</p>
 
   <div style="text-align:center;margin:1.5rem 0">
-    <a href="/?from={html.escape(from_c)}&to={html.escape(to_c)}&amount={amount:g}" class="cta" rel="nofollow"
+    <a href="/?from={html.escape(from_c)}&to={html.escape(to_c)}&amount={format_amount(amount)}" class="cta" rel="nofollow"
        style="display:inline-block;padding:.7rem 2rem;font-size:1.05rem;border-radius:10px">
       Try it yourself &mdash; search {html.escape(from_c)} &rarr; {html.escape(to_c)}
     </a>
@@ -656,10 +701,10 @@ def render_country_page(
         sections_html += f'<h2>Send money to {country_name}</h2>\n'
         for from_c, to_c in data["inbound"]:
             amount = DEFAULT_AMOUNTS.get(from_c, 500)
-            result = build_quote(edges, from_c, to_c, amount)
+            result = build_quote(executable_edges(edges, from_c, to_c), from_c, to_c, amount)
             slug = f"{from_c.lower()}-to-{to_c.lower()}"
             sections_html += f'<div class="card">\n'
-            sections_html += f'<h3><a href="/send/{slug}" style="color:#0f172a;text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:#64748b;font-size:.85rem">({amount:g} {html.escape(from_c)})</span></h3>\n'
+            sections_html += f'<h3><a href="/send/{slug}" style="color:#0f172a;text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:#64748b;font-size:.85rem">({format_amount(amount)} {html.escape(from_c)})</span></h3>\n'
             if result.routes:
                 top3 = result.routes[:3]
                 sections_html += '<table><thead><tr><th>Route</th><th>Path</th><th>Fee</th><th>Receives</th><th>Time</th></tr></thead><tbody>'
@@ -676,10 +721,10 @@ def render_country_page(
         sections_html += f'<h2>Send money from {country_name}</h2>\n'
         for from_c, to_c in data["outbound"]:
             amount = DEFAULT_AMOUNTS.get(from_c, 500)
-            result = build_quote(edges, from_c, to_c, amount)
+            result = build_quote(executable_edges(edges, from_c, to_c), from_c, to_c, amount)
             slug = f"{from_c.lower()}-to-{to_c.lower()}"
             sections_html += f'<div class="card">\n'
-            sections_html += f'<h3><a href="/send/{slug}" style="color:#0f172a;text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:#64748b;font-size:.85rem">({amount:g} {html.escape(from_c)})</span></h3>\n'
+            sections_html += f'<h3><a href="/send/{slug}" style="color:#0f172a;text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:#64748b;font-size:.85rem">({format_amount(amount)} {html.escape(from_c)})</span></h3>\n'
             if result.routes:
                 top3 = result.routes[:3]
                 sections_html += '<table><thead><tr><th>Route</th><th>Path</th><th>Fee</th><th>Receives</th><th>Time</th></tr></thead><tbody>'
@@ -701,7 +746,7 @@ def render_country_page(
 
     meta_desc = (
         f"Compare money transfer rates to and from {country_name} ({currency}). "
-        f"Live rates updated every 3 minutes across crypto, Wise, and remittance providers."
+        f"Live rates updated every 5 minutes across crypto, Wise, and remittance providers."
     )
 
     now_dt = datetime.now(UTC)
@@ -727,7 +772,7 @@ def render_country_page(
         '<div class="card">\n'
         '<h2>How we calculate these rates</h2>\n'
         '<p>Coinnect pulls live rates from exchange APIs (Binance, Kraken, Coinbase, Wise, and others) '
-        'every 3 minutes. For providers without live APIs, we use published fee schedules verified '
+        'every 5 minutes. For providers without live APIs, we use published fee schedules verified '
         'quarterly against World Bank data. Total cost includes exchange rate markup + transfer fees. '
         'Routes are ranked by total cost to the recipient &mdash; never by partnerships or commissions. '
         '<a href="/whitepaper">Read our methodology</a>.</p>\n'
@@ -754,6 +799,7 @@ def render_country_page(
   <meta name="twitter:description" content="{html.escape(meta_desc)}">
   <script type="application/ld+json">{json.dumps(json_ld)}</script>
   <style>{_base_style()}</style>
+  {UMAMI_TAG}
 </head>
 <body>
 {_nav_html()}
@@ -762,8 +808,8 @@ def render_country_page(
     <a href="/">Home</a> &rsaquo; <a href="/rates/{country_slug}">Rates: {country_name}</a>
   </nav>
   <h1>Money Transfer Rates: {country_name}</h1>
-  <time datetime="{now_iso}" style="font-size:12px;color:#9ca3af">Last updated: {now_str} &middot; Refreshes every 3 minutes</time>
-  <p class="subtitle">Live rates for all corridors involving {currency} ({country_name}) — updated every 3 minutes.</p>
+  <time datetime="{now_iso}" style="font-size:12px;color:#9ca3af">Last updated: {now_str} &middot; Refreshes every 5 minutes</time>
+  <p class="subtitle">Live rates for all corridors involving {currency} ({country_name}) — updated every 5 minutes.</p>
 
   {sections_html}
   {methodology_html}
@@ -798,7 +844,137 @@ def _route_rows_html_limited(routes: list, to_currency: str) -> str:
     return rows
 
 
+
+# ── Niche pages (generated, rule 13: nothing hand-built) ──────────────────────
+
+NICHE_PAGES = {
+    "usd-to-ars-blue-rate-api": "USD to ARS blue rate API",
+    "open-source-money-transfer-comparison": "open source money transfer comparison",
+}
+
+
+def _niche_ar_rows(edges: list[Edge]) -> list[tuple[str, float]]:
+    """USD->ARS rates from the Argentine reference providers (live numbers from the edges)."""
+    rows = [
+        (e.via, e.exchange_rate)
+        for e in edges
+        if e.from_currency == "USD" and e.to_currency == "ARS"
+        and e.exchange_rate > 0 and e.via.endswith(" (AR)")
+    ]
+    return sorted(rows, key=lambda r: r[0])
+
+
+def _niche_body(slug: str, edges: list[Edge]) -> tuple[str, str]:
+    """Return (answer paragraph ~100 words, extra sections html) built only from edges."""
+    if slug == "usd-to-ars-blue-rate-api":
+        rows = _niche_ar_rows(edges)
+        named = {v: r for v, r in rows}
+        blue = named.get("Blue market (AR)") or named.get("Dolar Blue (AR)")
+        official = named.get("Official (AR)")
+        parts = []
+        if blue:
+            parts.append(f"The USD to ARS blue rate is {blue:,.2f} pesos per US dollar right now")
+        else:
+            parts.append("The USD to ARS blue rate is not available in the current snapshot")
+        if official:
+            parts.append(f"the official rate is {official:,.2f}")
+        if blue and official and official > 0:
+            parts.append(f"a gap of {(blue / official - 1) * 100:.1f}%")
+        answer = (
+            "; ".join(parts) + ". "
+            "Coinnect reads these numbers from public Argentine rate sources and refreshes them every five minutes. "
+            "You can fetch the same data as JSON from the Coinnect API without a key: ask the quote endpoint for "
+            "the USD to ARS corridor and you get every route, its fee and what the recipient receives. "
+            "The blue, official, MEP and CCL figures are reference rates, not transfer services: they show "
+            "what the market pays, and no one is promised that price when sending money. Data is open under CC-BY 4.0."
+        )
+        trs = "".join(
+            f"<tr><td>{html.escape(v)}</td><td style=\"text-align:right\">{r:,.2f} ARS</td>"
+            f"<td>reference rate</td></tr>" for v, r in rows
+        ) or '<tr><td colspan="3">No Argentine reference rates loaded right now.</td></tr>'
+        extra = (
+            '<div class="card"><h2>Live USD to ARS reference rates</h2>'
+            "<table><thead><tr><th>Source</th><th>1 USD =</th><th>Kind</th></tr></thead>"
+            f"<tbody>{trs}</tbody></table>"
+            '<p>API: <a href="/docs">/docs</a> &middot; <a href="/send/usd-to-ars">USD to ARS routes</a> '
+            '&middot; <a href="/rates/argentina">Argentina rates</a></p></div>'
+        )
+        return answer, extra
+    # open-source-money-transfer-comparison
+    refs = sorted({e.via for e in edges if _is_reference_provider(e.via)})
+    real = sorted({e.via for e in edges if not _is_reference_provider(e.via)})
+    corridors = len({(e.from_currency, e.to_currency) for e in edges})
+    answer = (
+        f"Coinnect is an open source money transfer comparison. Right now it holds {len(edges):,} rates from "
+        f"{len(real)} transfer services and exchanges plus {len(refs)} reference sources, covering {corridors:,} "
+        "currency pairs. It compares live exchange, P2P and central-bank rates, plus remittance services "
+        "estimated from published fees, and ranks every route by what the recipient actually receives. "
+        "The code and the data are open (CC-BY 4.0), there are no affiliate fees, and remittance prices "
+        "are estimates, never real-time quotes. You can read the source, run it yourself and check any number."
+    )
+    def _li(names):
+        return "".join(f"<li>{html.escape(n)}</li>" for n in names[:60]) or "<li>none loaded</li>"
+    extra = (
+        '<div class="card"><h2>Reference sources (market and central-bank rates)</h2>'
+        f"<ul>{_li(refs)}</ul></div>"
+        '<div class="card"><h2>Transfer services and exchanges compared</h2>'
+        f"<ul>{_li(real)}</ul>"
+        '<p>Remittance services are estimated from published fees, not quoted live.</p></div>'
+    )
+    return answer, extra
+
+
+def render_niche_page(slug: str, edges: list[Edge]) -> str | None:
+    """Render a generated niche page; the <title> and <h1> equal the query."""
+    title = NICHE_PAGES.get(slug)
+    if not title:
+        return None
+    path = f"/{slug}"
+    canonical = f"{BASE_URL}{path}"
+    answer, extra = _niche_body(slug, edges)
+    now = datetime.now(UTC)
+    json_ld = {
+        "@context": "https://schema.org", "@type": "WebPage", "name": title,
+        "description": answer, "url": canonical,
+        "provider": {"@type": "Organization", "name": "Coinnect", "url": BASE_URL},
+        "dateModified": now.isoformat(),
+    }
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{html.escape(title)}</title>
+  <meta name="description" content="{html.escape(answer[:300])}">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{canonical}">
+{_hreflang_tags(path)}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{html.escape(title)}">
+  <meta property="og:description" content="{html.escape(answer[:300])}">
+  <meta property="og:url" content="{canonical}">
+  <meta property="og:site_name" content="Coinnect">
+  <script type="application/ld+json">{json.dumps(json_ld)}</script>
+  <style>{_base_style()}</style>
+  {UMAMI_TAG}
+</head>
+<body>
+{_nav_html()}
+<main class="container">
+  <h1>{html.escape(title)}</h1>
+  <time datetime="{now.isoformat()}" style="font-size:12px;color:#9ca3af">Last updated: {now.strftime("%Y-%m-%d %H:%M UTC")}</time>
+  <p class="subtitle">{html.escape(answer)}</p>
+  {extra}
+</main>
+{_footer_html()}
+</body>
+</html>"""
+
+
 # ── Sitemap generation ────────────────────────────────────────────────────────
+
+SITEMAP_LANGS = ("en", "es", "pt", "fr", "ar", "hi", "bn", "id", "ja", "de", "tl", "vi", "th", "sw", "ur", "zh-CN", "zh-TW")
+
 
 def generate_sitemap_xml() -> str:
     """Generate a complete sitemap including all corridor and country pages."""
@@ -807,8 +983,13 @@ def generate_sitemap_xml() -> str:
 
     # Static pages
     urls.append(("https://coinnect.bot/", "daily", "1.0"))
+    for _l in SITEMAP_LANGS[1:]:
+        urls.append((f"https://coinnect.bot/?lang={_l}", "daily", "0.9"))
+    urls.append(("https://coinnect.bot/sources", "daily", "0.7"))
     urls.append(("https://coinnect.bot/whitepaper", "monthly", "0.8"))
     urls.append(("https://coinnect.bot/docs", "weekly", "0.8"))
+    if alerts.enabled():
+        urls.append(("https://coinnect.bot/alerts", "monthly", "0.6"))
     urls.append(("https://coinnect.bot/llms.txt", "monthly", "0.5"))
 
     # Corridor pages
@@ -823,6 +1004,9 @@ def generate_sitemap_xml() -> str:
     # Country-based corridor pages removed from sitemap — they canonical to /send/{from}-to-{to}
     # and were causing crawl budget waste + content cannibalization.
 
+    for _niche in NICHE_PAGES:
+        urls.append((f"https://coinnect.bot/{_niche}", "daily", "0.7"))
+
     # Exchange directory and profile pages
     urls.append(("https://coinnect.bot/exchanges", "weekly", "0.8"))
     try:
@@ -836,13 +1020,18 @@ def generate_sitemap_xml() -> str:
         pass
 
     xml_parts = ['<?xml version="1.0" encoding="UTF-8"?>']
-    xml_parts.append('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
+    xml_parts.append('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">')
     for loc, freq, priority in urls:
         xml_parts.append(f"  <url>")
         xml_parts.append(f"    <loc>{loc}</loc>")
         xml_parts.append(f"    <lastmod>{now}</lastmod>")
         xml_parts.append(f"    <changefreq>{freq}</changefreq>")
         xml_parts.append(f"    <priority>{priority}</priority>")
+        if loc == "https://coinnect.bot/" or loc.startswith("https://coinnect.bot/?lang="):
+            for _l in SITEMAP_LANGS:
+                _h = "https://coinnect.bot/" if _l == "en" else f"https://coinnect.bot/?lang={_l}"
+                xml_parts.append(f'    <xhtml:link rel="alternate" hreflang="{_l}" href="{html.escape(_h)}"/>')
+            xml_parts.append('    <xhtml:link rel="alternate" hreflang="x-default" href="https://coinnect.bot/"/>')
         xml_parts.append(f"  </url>")
     xml_parts.append("</urlset>")
 
@@ -871,6 +1060,38 @@ def _find_exchange(slug: str) -> dict | None:
 
 
 # ── Exchange profile page ─────────────────────────────────────────────────────
+
+# Profile slug -> name its rates carry, where they are not the same word.
+_PROFILE_VIA = {"gate-io": "Gate", "ria-money-transfer": "Ria"}
+
+
+def _plain(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def _last_verified_html(exchange: dict) -> str:
+    """When we last had a price from this provider, and what kind of price it is."""
+    from coinnect import freshness
+
+    names = {_plain(_PROFILE_VIA.get(exchange["slug"], n)) for n in (exchange["slug"], exchange["name"])}
+    row = next((r for r in freshness.snapshot()["providers"] if _plain(r["name"]) in names), None)
+    if row is None:
+        text = "No price from this provider since the last restart of our service."
+    elif row["kind"] == "live":
+        when = row["last_ok"].replace("T", " ").replace("Z", " UTC")
+        text = f'Last live price: <time datetime="{row["last_ok"]}">{when}</time>.'
+        if row["stale"]:
+            text += " It has not answered since then, so we do not show its prices now."
+    elif row["kind"] == "fee_table":
+        text = ("The exchange rate is live; the fee comes from a table we keep by hand from the published prices. "
+                "Confirm it with the provider.")
+    else:
+        text = ("Estimate, not a live quote: published prices last checked between late 2025 and early 2026, "
+                "or the World Bank survey named on the route, on top of today's exchange rate.")
+    return (f'<div class="card"><h3 style="margin-top:0">When was this price checked?</h3><p>{text}</p>'
+            f'<p style="font-size:.88rem">Coinnect takes no commission from any provider and nobody pays to rank higher. '
+            f'<a href="/report?provider={quote(exchange["name"])}" rel="nofollow">Report a problem with this provider</a>.</p></div>')
+
 
 def generate_exchange_page(slug: str) -> str | None:
     """Render a full SSR exchange profile page for /exchange/{slug}.
@@ -993,6 +1214,7 @@ def generate_exchange_page(slug: str) -> str | None:
   <script type="application/ld+json">{json.dumps(json_ld)}</script>
   <script type="application/ld+json">{json.dumps(breadcrumb_ld)}</script>
   <style>{_base_style()}</style>
+  {UMAMI_TAG}
 </head>
 <body>
 {_nav_html()}
@@ -1027,6 +1249,7 @@ def generate_exchange_page(slug: str) -> str | None:
     </div>
   </div>
 
+  {_last_verified_html(exchange)}
   {regulated_html}
   {facts_html}
 
@@ -1128,6 +1351,7 @@ def generate_exchanges_directory() -> str:
   <script type="application/ld+json">{json.dumps(json_ld)}</script>
   <script type="application/ld+json">{json.dumps(breadcrumb_ld)}</script>
   <style>{_base_style()}</style>
+  {UMAMI_TAG}
 </head>
 <body>
 {_nav_html()}
@@ -1163,6 +1387,10 @@ for _slug, _cdata in COUNTRY_DATA.items():
     # Also add kebab-case version of the full name
     _kebab = _cdata["name"].lower().replace(" ", "-")
     COUNTRY_TO_SLUG[_kebab] = _slug
+    # ISO code: /send/mx/us, /mx
+    COUNTRY_TO_SLUG[_cdata["flag"].lower()] = _slug
+
+COUNTRY_CODES: dict[str, str] = {c["flag"].lower(): slug for slug, c in COUNTRY_DATA.items()}
 
 
 def resolve_country_corridor(from_country: str, to_country: str) -> tuple[str, str] | None:
@@ -1181,3 +1409,163 @@ def resolve_country_corridor(from_country: str, to_country: str) -> tuple[str, s
     from_currency = from_data["currency"]
     to_currency = to_data["currency"]
     return (from_currency, to_currency)
+
+
+# ── Forms: /report and /alerts ────────────────────────────────────────────────
+
+_FORM_STYLE = """
+    label{display:block;margin:1rem 0 .3rem;font-weight:600;color:#334155}
+    input{width:100%;min-height:44px;padding:.5rem .75rem;border:1px solid #94a3b8;border-radius:8px;font-size:1rem;background:#fff;color:#0f172a}
+    input:focus-visible,button:focus-visible{outline:2px solid #0e7490;outline-offset:2px}
+    button{margin-top:1.25rem;min-height:44px;padding:0 1.5rem;border:0;border-radius:8px;background:#0e7490;color:#fff;font-size:1rem;font-weight:600;cursor:pointer}
+    button:disabled{opacity:.6}
+"""
+
+
+def _form_fields(fields: tuple[tuple[str, str, str], ...]) -> str:
+    return "".join(f'<label for="{i}">{label}</label><input id="{i}" name="{i}" {attrs}>' for i, label, attrs in fields)
+
+
+# ── Report a problem ──────────────────────────────────────────────────────────
+
+def render_report_page() -> str:
+    """/report: the price a person really saw, sent to POST /v1/verify; anything else goes to the public issue list."""
+    fields = _form_fields((
+        ("provider", "Provider", 'required maxlength="100" autocomplete="off" placeholder="Wise, Bitso, Remitly"'),
+        ("from", "Currency you send", 'required maxlength="10" autocomplete="off" placeholder="USD"'),
+        ("to", "Currency they receive", 'required maxlength="10" autocomplete="off" placeholder="MXN"'),
+        ("rate", "Exchange rate the provider showed", 'required type="number" step="any" min="0" inputmode="decimal"'),
+        ("fee", "Fee in percent, if you know it", 'type="number" step="any" min="0" inputmode="decimal"'),
+    ))
+    desc = "Tell Coinnect when a price is wrong: the provider, the currencies and the rate you really saw. No account needed."
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report a problem | Coinnect</title>
+  <meta name="description" content="{desc}">
+  <meta name="robots" content="noindex, follow">
+  <link rel="canonical" href="{BASE_URL}/report">
+  <style>{_base_style()}{_FORM_STYLE}</style>
+  {UMAMI_TAG}
+</head>
+<body>
+{_nav_html()}
+<main class="container">
+  <h1>Report a problem</h1>
+  <p class="subtitle">Did the provider show you a different price? Tell us what you saw so we can check ours. No account, no email.</p>
+  <form class="card" id="report">
+    {fields}
+    <button type="submit">Send report</button>
+    <p id="result" role="status"></p>
+  </form>
+  <div class="card">
+    <h2 style="margin-top:0">Something else is wrong</h2>
+    <p>For a broken page or a wrong text, <a href="https://github.com/coinnect-dev/coinnect/issues">open an issue</a> (it is public).
+    To ask for a new provider or route, use <a href="/suggest">suggestions</a>.</p>
+  </div>
+</main>
+{_footer_html()}
+<script>
+(function () {{
+  var form = document.getElementById('report'), out = document.getElementById('result'), send = form.querySelector('button');
+  var asked = new URLSearchParams(location.search);
+  ['provider', 'from', 'to'].forEach(function (k) {{ if (asked.get(k)) form.elements[k].value = asked.get(k); }});
+  form.addEventListener('submit', async function (ev) {{
+    ev.preventDefault();
+    var v = function (k) {{ return form.elements[k].value.trim(); }};
+    send.disabled = true; out.textContent = 'Sending...';
+    try {{
+      var r = await fetch('/v1/verify', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify({{
+        provider: v('provider'), from_currency: v('from').toUpperCase(), to_currency: v('to').toUpperCase(),
+        rate: Number(v('rate')), fee_pct: v('fee') ? Number(v('fee')) : null }}) }});
+      var d = await r.json().catch(function () {{ return {{}}; }});
+      if (r.ok) {{ out.textContent = 'Thank you. We received your report.'; form.reset(); }}
+      else out.textContent = typeof d.detail === 'string' ? d.detail : 'We could not save the report. Check the fields and try again.';
+    }} catch (e) {{ out.textContent = 'We could not send the report. Check your connection and try again.'; }}
+    send.disabled = false;
+  }});
+}})();
+</script>
+</body>
+</html>"""
+
+
+# ── Rate alerts ───────────────────────────────────────────────────────────────
+
+def render_alerts_page() -> str:
+    """/alerts: ask for one webhook call when a corridor reaches a rate (POST /v1/alerts)."""
+    fields = _form_fields((
+        ("from", "Currency you send", 'required maxlength="10" autocomplete="off" placeholder="USD"'),
+        ("to", "Currency they receive", 'required maxlength="10" autocomplete="off" placeholder="MXN"'),
+        ("amount", "Amount you send", 'required type="number" step="any" min="0" inputmode="decimal" placeholder="500"'),
+        ("rate", "Tell me when 1 unit gives at least, after all fees", 'required type="number" step="any" min="0" inputmode="decimal"'),
+        ("url", "Your webhook address (https)", 'required type="url" maxlength="500" pattern="https://.*" autocomplete="off" placeholder="https://"'),
+    ))
+    desc = "Get one webhook call when a currency route reaches the rate you want. No account and no email."
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rate alerts by webhook | Coinnect</title>
+  <meta name="description" content="{desc}">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="{BASE_URL}/alerts">
+  <meta property="og:title" content="Rate alerts by webhook | Coinnect">
+  <meta property="og:description" content="{desc}">
+  <meta property="og:url" content="{BASE_URL}/alerts">
+  <style>{_base_style()}{_FORM_STYLE}</style>
+  {UMAMI_TAG}
+</head>
+<body>
+{_nav_html()}
+<main class="container">
+  <h1>Rate alerts</h1>
+  <p class="subtitle">We call your webhook once when the best route gives the rate you want. No account and no email.</p>
+  <form class="card" id="alert">
+    {fields}
+    <button type="submit">Create alert</button>
+    <p id="result" role="status"></p>
+    <button type="button" id="cancel" hidden>Cancel this alert</button>
+  </form>
+  <div class="card">
+    <h2 style="margin-top:0">What your address must do</h2>
+    <p>First we send <code>{{"type": "challenge", "challenge": "..."}}</code>. Answer with status 200 and that same value in the text,
+    so we know the address is yours. Automation tools such as n8n or Make can do it.</p>
+    <p>When the rate is reached we send <code>{{"type": "rate_alert", "from", "to", "amount", "rate", "via", "link"}}</code> once.</p>
+    <h3>What we keep</h3>
+    <p>The address, the currencies, the amount and the rate, until the alert is delivered, you cancel it, or 90 days pass. Then we delete it.</p>
+    <p>For programs: <code>POST /v1/alerts</code> in the <a href="/docs">API documentation</a>.</p>
+  </div>
+</main>
+{_footer_html()}
+<script>
+(function () {{
+  var form = document.getElementById('alert'), out = document.getElementById('result');
+  var send = form.querySelector('button[type=submit]'), cancel = document.getElementById('cancel'), id = null;
+  var asked = new URLSearchParams(location.search);
+  ['from', 'to', 'amount'].forEach(function (k) {{ if (asked.get(k)) form.elements[k].value = asked.get(k); }});
+  form.addEventListener('submit', async function (ev) {{
+    ev.preventDefault();
+    var v = function (k) {{ return form.elements[k].value.trim(); }};
+    send.disabled = true; cancel.hidden = true; out.textContent = 'Checking your address...';
+    try {{
+      var r = await fetch('/v1/alerts', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify({{
+        from_currency: v('from'), to_currency: v('to'), amount: Number(v('amount')), rate: Number(v('rate')), webhook_url: v('url') }}) }});
+      var d = await r.json().catch(function () {{ return {{}}; }});
+      if (r.ok) {{ id = d.id; cancel.hidden = false; out.textContent = 'Alert created. It ends on ' + d.expires_at.slice(0, 10) + '. To cancel it later, keep this id: ' + id; }}
+      else out.textContent = typeof d.detail === 'string' ? d.detail : 'We could not create the alert. Check the fields and try again.';
+    }} catch (e) {{ out.textContent = 'We could not create the alert. Check your connection and try again.'; }}
+    send.disabled = false;
+  }});
+  cancel.addEventListener('click', async function () {{
+    var r = await fetch('/v1/alerts/' + encodeURIComponent(id), {{ method: 'DELETE' }}).catch(function () {{ return null; }});
+    if (r && (r.ok || r.status === 404)) {{ cancel.hidden = true; out.textContent = 'Alert cancelled.'; }}
+    else out.textContent = 'We could not cancel the alert. Try again.';
+  }});
+}})();
+</script>
+</body>
+</html>"""

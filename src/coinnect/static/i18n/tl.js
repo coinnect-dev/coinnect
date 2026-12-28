@@ -32,7 +32,7 @@ I18N['tl']={
   sponsor_gh:'❤️ Mag-sponsor sa GitHub',buy_coffee:'☕ Mag-treat ng kape',read_wp:'📄 Basahin ang whitepaper',
   view_gh:'Tingnan sa GitHub →',
   open_source:'Bukas na protokol · MIT lisensya · Mina-map ang mga ruta ng pera sa internet',
-  footer_rates:'Nag-a-update ang rate bawat 3 min',footer_nofunds:'Hindi kailanman nagtatago ng pondo ang Coinnect',
+  footer_rates:'Nag-a-update ang rate bawat 5 min',footer_nofunds:'Hindi kailanman nagtatago ng pondo ang Coinnect',
   footer_notrack:'I-disable ang tracking',footer_disclaimer:'Disclaimer',cookie_understood:'Naiintindihan',
   cookie_text:'Gumagamit kami ng Google Analytics para maunawaan kung paano ginagamit ang Coinnect. Walang personal na data na ibinebenta.',
   cookie_decline:'Tanggihan ang analytics',cookie_accept:'Tanggapin',
@@ -60,7 +60,7 @@ I18N['tl']={
   miguel_ps:'P.S. — Gusto ko ring lubos na makisali sa isang proyektong pangkagubatan. Talagang mahal ko ang kalikasan. Kung mayroon kang lupang gustong muling itaniman, makipag-ugnayan sa akin. 🌱',
   step_convert:'I-convert ang {from} sa {to} sa pamamagitan ng {via}',step_you_give:'Ipapadala mo: {amount} {currency}',step_you_get:'Matatanggap mo: ≈{amount} {currency}',step_fee:'Bayad: {fee}%',step_time:'Oras: ≈{time}',
   ds_title:'30+ pinagkukunan ng datos',ds_sub:'Bawat paghahanap ay sinusuri ang lahat ng pinagkukunan. Walang affiliate na komisyon, walang nakatagong margin.',
-  badge_live:'LIVE NA RATE',badge_live_desc:'API ng exchange, ina-update ~3 min',
+  badge_live:'LIVE NA RATE',badge_live_desc:'API ng exchange, ina-update ~5 min',
   badge_official:'OPISYAL',badge_official_desc:'Rate ng sentral na bangko / bansa',
   badge_reference:'SANGGUNIAN',badge_reference_desc:'Aggregator ng datos ng merkado',
   badge_estimated:'TINATAYANG',badge_estimated_desc:'Mga naka-publish na talahanayan ng bayarin',
@@ -74,4 +74,5 @@ I18N['tl']={
   step_narrative_send:'Magpadala',step_narrative_then:'Pagkatapos ibigay',step_narrative_finally:'Sa huli, ipadala',
   step_narrative_receive:'natatanggap',step_narrative_in:'sa',step_by_step:'Hakbang-hakbang',
   key_error_rate:'Masyadong maraming key ang nagawa mula sa iyong koneksyon. Subukan muli pagkalipas ng isang oras.',key_error_net:'Hindi maabot ang server. Suriin ang iyong koneksyon at subukan muli.',
+  nav_about:"Tungkol sa amin",back_app:"← Bumalik sa app",cta_quote:"Subukan ang live na quote",cta_x402:"Magbayad kada tawag gamit ang x402",page_en_only:"Nasa Ingles ang pahinang ito. Sumusunod sa piniling wika ang menu at mga button.",
 };

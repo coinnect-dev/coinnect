@@ -5,6 +5,21 @@ Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
 ---
 
+## Unreleased
+
+### Added
+- `/v1/quote`, all additive: `fee_status`, `fee_note`, `quoted_for` and `access` on each step; `fees_not_included` and `time_not_included` on each route; `not_offered` on the answer. Bank deposit and withdrawal are in neither the cost nor the minutes of an exchange route.
+
+### Fixed
+- Venue fees read again at each venue's own page or API: Mexc (0 % was the maker fee), Kraken (0.20 % stablecoin and currency pairs, 0.80 % crypto), Bitso, Foxbit, Mercado Bitcoin, VALR, Buda. Expect a step in the recorded series at the deploy date.
+- Venues that do not serve the United States are no longer offered for USD (`routing/fiat_access.py`, with sources).
+- "Cheapest" is the route that delivers the most among all the data, not only among the lowest fees; one "Cheapest" and one "Fastest" per answer; no route passes twice through a currency.
+- A step's limits are measured against what reaches that step, in its own currency.
+- P2P prices asked for 100 USDT are used up to 1,000 USDT and say so.
+- History snapshots now record the routes users are offered (`build_public_quote`), not the raw quote that could pick a reference provider such as Banxico at 0% as `best_via`. Series recorded before this change keep the old behaviour: expect a step in best cost / `best_via` at the deploy date (also in the Hugging Face dataset). Old rows are not rewritten.
+
+---
+
 ## [0.3.1] — 2026-03-22
 
 ### Added

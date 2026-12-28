@@ -30,11 +30,15 @@ def client_ip(request: Request) -> str:
     """The caller's IP, usable as a rate-limit key.
 
     The reverse proxy overwrites X-Forwarded-For with the peer it saw, so only the last
-    hop is trustworthy. CF-Connecting-IP counts only when that peer really is Cloudflare;
+    hop is trustworthy, and only when the socket peer itself is not a public address. CF-Connecting-IP counts only when that peer really is Cloudflare;
     otherwise anyone could pick their own rate-limit bucket by sending the header.
     """
-    forwarded = request.headers.get("x-forwarded-for", "")
-    peer = forwarded.rsplit(",", 1)[-1].strip() or (request.client.host if request.client else "unknown")
+    socket_peer = request.client.host if request.client else "unknown"
+    socket_ip = _parse_ip(socket_peer)
+    # X-Forwarded-For is only believable when set by a proxy on a non-public address
+    # (private, loopback, CGNAT/tailnet). A public socket peer may have forged it.
+    forwarded = request.headers.get("x-forwarded-for", "") if socket_ip is not None and not socket_ip.is_global else ""
+    peer = forwarded.rsplit(",", 1)[-1].strip() or socket_peer
     peer_ip = _parse_ip(peer)
     if peer_ip is not None and _is_cloudflare(peer_ip):
         claimed = _parse_ip(request.headers.get("cf-connecting-ip", ""))

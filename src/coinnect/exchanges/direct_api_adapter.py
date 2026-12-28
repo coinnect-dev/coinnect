@@ -1,7 +1,7 @@
 """
 Direct API adapters — live rates from exchanges without CCXT support.
 Bitso (LatAm), Buda (Chile/Colombia/Peru), CoinGecko (emerging market reference),
-Flutterwave (African corridors), Yadio (LatAm P2P), VALR (South Africa),
+Yadio (LatAm P2P), VALR (South Africa),
 CoinDCX/WazirX (India), SatoshiTango (Argentina), FloatRates (FX fallback).
 """
 
@@ -18,6 +18,10 @@ import certifi
 import httpx
 
 from coinnect.routing.engine import Edge
+from coinnect.routing.venue_terms import (
+    BITSO_TAKER_DEFAULT, BITSO_TAKER_PCT, BUDA_STABLE_PCT, BUDA_TAKER_PCT, CRIPTOYA_MAX_USDT, CRIPTOYA_QUOTED_USDT,
+    VALR_TAKER_PCT,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,13 +32,15 @@ _buda_cache: dict = {"edges": [], "ts": 0.0}
 _coingecko_cache: dict = {"edges": [], "ts": 0.0}
 _frankfurter_cache: dict = {"edges": [], "ts": 0.0}
 _currencyapi_cache: dict = {"edges": [], "ts": 0.0}
-_flutterwave_cache: dict = {"edges": [], "ts": 0.0}
 _bluelytics_cache: dict = {"edges": [], "ts": 0.0}
 _criptoya_cache: dict = {"edges": [], "ts": 0.0}
+_criptoya_pairs_cache: dict = {"edges": [], "ts": 0.0}
 _bcb_cache: dict = {"edges": [], "ts": 0.0}
 _banxico_cache: dict = {"edges": [], "ts": 0.0}
 _trm_cache: dict = {"edges": [], "ts": 0.0}
 _yadio_cache: dict = {"edges": [], "ts": 0.0}
+_ambito_cache: dict = {"edges": [], "ts": 0.0}
+_tgju_cache: dict = {"edges": [], "ts": 0.0}
 _valr_cache: dict = {"edges": [], "ts": 0.0}
 _coindcx_cache: dict = {"edges": [], "ts": 0.0}
 _wazirx_cache: dict = {"edges": [], "ts": 0.0}
@@ -51,26 +57,27 @@ _boi_cache: dict = {"edges": [], "ts": 0.0}
 _bnr_cache: dict = {"edges": [], "ts": 0.0}
 _cbr_cache: dict = {"edges": [], "ts": 0.0}
 _uphold_cache: dict = {"edges": [], "ts": 0.0}
-_ofx_cache: dict = {"edges": [], "ts": 0.0}
 _coinbase_cache: dict = {"edges": [], "ts": 0.0}
 _gemini_cache: dict = {"edges": [], "ts": 0.0}
 _bithumb_cache: dict = {"edges": [], "ts": 0.0}
 _bitflyer_cache: dict = {"edges": [], "ts": 0.0}
 _independentreserve_cache: dict = {"edges": [], "ts": 0.0}
-_cryptocompare_cache: dict = {"edges": [], "ts": 0.0}
+_coinpaprika_cache: dict = {"edges": [], "ts": 0.0}
+_coinlore_cache: dict = {"edges": [], "ts": 0.0}
 
 BITSO_TTL = 180       # 3 minutes
 BUDA_TTL = 180        # 3 minutes
 COINGECKO_TTL = 300   # 5 minutes
 FRANKFURTER_TTL = 1800  # 30 minutes (ECB updates daily)
 CURRENCYAPI_TTL = 1800  # 30 minutes
-FLUTTERWAVE_TTL = 300   # 5 minutes
 BLUELYTICS_TTL = 900    # 15 minutes
 CRIPTOYA_TTL = 300      # 5 minutes
 BCB_TTL = 3600          # 60 minutes (updates once daily)
 BANXICO_TTL = 3600      # 60 minutes (updates once daily)
 TRM_TTL = 3600          # 60 minutes
 YADIO_TTL = 300         # 5 minutes
+AMBITO_TTL = 900        # 15 minutes
+TGJU_TTL = 900          # 15 minutes
 VALR_TTL = 180          # 3 minutes
 COINDCX_TTL = 180       # 3 minutes
 WAZIRX_TTL = 180        # 3 minutes
@@ -87,13 +94,13 @@ BOI_TTL = 3600          # 60 minutes (updates once daily)
 BNR_TTL = 3600          # 60 minutes (updates once daily)
 CBR_TTL = 3600          # 60 minutes (updates once daily)
 UPHOLD_TTL = 300        # 5 minutes
-OFX_TTL = 300           # 5 minutes
 COINBASE_TTL = 180      # 3 minutes
 GEMINI_TTL = 180        # 3 minutes
 BITHUMB_TTL = 180       # 3 minutes
 BITFLYER_TTL = 180      # 3 minutes
 INDEPENDENTRESERVE_TTL = 180  # 3 minutes
-CRYPTOCOMPARE_TTL = 180       # 3 minutes
+COINPAPRIKA_TTL = 300         # 5 minutes (free tier ~10k calls/month)
+COINLORE_TTL = 300             # 5 minutes
 
 HEADERS = {"User-Agent": "Coinnect/1.0 (coinnect.bot)"}
 
@@ -106,7 +113,6 @@ BITSO_BOOKS = {
     "btc_brl", "usdt_brl",
     "btc_cop",
 }
-BITSO_FEE = 0.60
 
 
 async def get_bitso_edges() -> list[Edge]:
@@ -138,7 +144,7 @@ async def get_bitso_edges() -> list[Edge]:
                 from_currency=base,
                 to_currency=quote,
                 via="Bitso",
-                fee_pct=BITSO_FEE,
+                fee_pct=BITSO_TAKER_PCT.get(quote, BITSO_TAKER_DEFAULT),
                 estimated_minutes=15,
                 instructions=f"Sell {base} for {quote} on Bitso",
                 exchange_rate=last,
@@ -147,7 +153,7 @@ async def get_bitso_edges() -> list[Edge]:
                 from_currency=quote,
                 to_currency=base,
                 via="Bitso",
-                fee_pct=BITSO_FEE,
+                fee_pct=BITSO_TAKER_PCT.get(quote, BITSO_TAKER_DEFAULT),
                 estimated_minutes=15,
                 instructions=f"Buy {base} with {quote} on Bitso",
                 exchange_rate=1.0 / last,
@@ -170,7 +176,6 @@ BUDA_MARKETS = [
     "btc-cop", "usdc-cop",
     "btc-pen", "usdc-pen",
 ]
-BUDA_FEE = 0.80
 
 
 async def get_buda_edges() -> list[Edge]:
@@ -208,7 +213,7 @@ async def get_buda_edges() -> list[Edge]:
                         from_currency=base,
                         to_currency=quote,
                         via="Buda",
-                        fee_pct=BUDA_FEE,
+                        fee_pct=BUDA_STABLE_PCT if base in ("USDC", "USDT") else BUDA_TAKER_PCT,
                         estimated_minutes=20,
                         instructions=f"Sell {base} for {quote} on Buda.com",
                         exchange_rate=last,
@@ -217,7 +222,7 @@ async def get_buda_edges() -> list[Edge]:
                         from_currency=quote,
                         to_currency=base,
                         via="Buda",
-                        fee_pct=BUDA_FEE,
+                        fee_pct=BUDA_STABLE_PCT if base in ("USDC", "USDT") else BUDA_TAKER_PCT,
                         estimated_minutes=20,
                         instructions=f"Buy {base} with {quote} on Buda.com",
                         exchange_rate=1.0 / last,
@@ -303,14 +308,6 @@ async def get_coingecko_edges() -> list[Edge]:
         return _coingecko_cache["edges"]
 
     return edges
-
-
-# ── Strike (stub) ──────────────────────────────────────────────────────────
-
-
-async def get_strike_edges() -> list[Edge]:
-    """Strike live API removed (requires auth). Static corridors in remittance_adapter."""
-    return []
 
 
 # ── Frankfurter (ECB reference rates) ──────────────────────────────────────
@@ -435,90 +432,6 @@ async def get_currencyapi_edges() -> list[Edge]:
     return edges
 
 
-# ── Flutterwave (African corridors) ─────────────────────────────────────────
-
-FLUTTERWAVE_CORRIDORS = [
-    # (from, to, amount) — amount=500 for fiat, amount=1 for crypto
-    ("USD", "NGN", 500), ("USD", "GHS", 500), ("USD", "KES", 500),
-    ("USD", "ZAR", 500), ("USD", "UGX", 500), ("USD", "TZS", 500),
-    ("USD", "RWF", 500),
-    ("EUR", "NGN", 500), ("EUR", "GHS", 500), ("EUR", "KES", 500),
-    ("GBP", "NGN", 500), ("GBP", "KES", 500),
-    # Reverse corridors
-    ("NGN", "USD", 500), ("KES", "USD", 500), ("GHS", "USD", 500),
-    ("ZAR", "USD", 500),
-]
-FLUTTERWAVE_FEE_PCT = 1.5  # estimated spread vs mid-market
-
-
-async def _fetch_flutterwave_rate(
-    client: httpx.AsyncClient, from_c: str, to_c: str, amount: int,
-) -> Edge | None:
-    """Fetch a single corridor rate from Flutterwave."""
-    try:
-        resp = await client.get(
-            "https://api.flutterwave.com/v3/rates",
-            params={"from": from_c, "to": to_c, "amount": amount},
-        )
-        resp.raise_for_status()
-        body = resp.json()
-        if body.get("status") != "success":
-            return None
-
-        rate = body.get("data", {}).get("rate")
-        if not rate:
-            return None
-
-        return Edge(
-            from_currency=from_c,
-            to_currency=to_c,
-            via="Flutterwave",
-            fee_pct=FLUTTERWAVE_FEE_PCT,
-            estimated_minutes=30,
-            instructions="Flutterwave — bank transfer or mobile money",
-            exchange_rate=float(rate),
-        )
-    except Exception as e:
-        logger.debug(f"Flutterwave {from_c}→{to_c} failed: {e}")
-        return None
-
-
-async def get_flutterwave_edges() -> list[Edge]:
-    """Fetch live rates from Flutterwave for African corridors."""
-    api_key = os.environ.get("FLUTTERWAVE_PUBLIC_KEY")
-    if not api_key:
-        return []
-
-    now = time.monotonic()
-    if _flutterwave_cache["edges"] and (now - _flutterwave_cache["ts"]) < FLUTTERWAVE_TTL:
-        return _flutterwave_cache["edges"]
-
-    edges: list[Edge] = []
-    try:
-        headers = {**HEADERS, "Authorization": f"Bearer {api_key}"}
-        async with httpx.AsyncClient(headers=headers, timeout=20) as client:
-            results = await asyncio.gather(
-                *[
-                    _fetch_flutterwave_rate(client, fc, tc, amt)
-                    for fc, tc, amt in FLUTTERWAVE_CORRIDORS
-                ],
-                return_exceptions=True,
-            )
-
-        for result in results:
-            if isinstance(result, Edge):
-                edges.append(result)
-
-        _flutterwave_cache["edges"] = edges
-        _flutterwave_cache["ts"] = now
-        logger.info(f"Flutterwave: loaded {len(edges)} edges from {len(FLUTTERWAVE_CORRIDORS)} corridors")
-    except Exception as e:
-        logger.warning(f"Flutterwave adapter failed: {e}")
-        return _flutterwave_cache["edges"]  # stale cache on error
-
-    return edges
-
-
 # ── Bluelytics (Argentina parallel rates) ─────────────────────────────────
 
 
@@ -585,12 +498,84 @@ async def get_bluelytics_edges() -> list[Edge]:
     return edges
 
 
-# ── DolarSi (stub) ────────────────────────────────────────────────────────
+# ── Ámbito (Argentina dólar informal, second source next to Bluelytics) ───
 
 
-async def get_dolarsi_edges() -> list[Edge]:
-    """DolarSi removed (site dead; Bluelytics + CriptoYa cover Argentina)."""
-    return []
+def _parse_ambito_informal(data: dict) -> list[Edge]:
+    """Parse mercados.ambito.com/dolar/informal/variacion (AR decimal commas)."""
+    def _num(v) -> float:
+        return float(str(v).replace(".", "").replace(",", "."))
+
+    compra, venta = _num(data["compra"]), _num(data["venta"])
+    if compra <= 0 or venta <= 0:
+        return []
+    return [Edge(
+        from_currency="USD",
+        to_currency="ARS",
+        via="Ambito informal (AR)",
+        fee_pct=0.0,
+        estimated_minutes=0,
+        instructions="Argentine parallel market rate (Ambito, mid of buy/sell) — reference only",
+        exchange_rate=(compra + venta) / 2,
+    )]
+
+
+async def get_ambito_edges() -> list[Edge]:
+    """Fetch the Argentine informal (blue) dollar from Ámbito."""
+    now = time.monotonic()
+    if _ambito_cache["edges"] and (now - _ambito_cache["ts"]) < AMBITO_TTL:
+        return _ambito_cache["edges"]
+    try:
+        async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
+            resp = await client.get("https://mercados.ambito.com/dolar/informal/variacion")
+            resp.raise_for_status()
+            edges = _parse_ambito_informal(resp.json())
+        _ambito_cache["edges"] = edges
+        _ambito_cache["ts"] = now
+        logger.info(f"Ambito: loaded {len(edges)} edges")
+        return edges
+    except Exception as e:
+        logger.warning(f"Ambito adapter failed: {e}")
+        return _ambito_cache["edges"]
+
+
+# ── TGJU (Iran open-market USD/IRR) ────────────────────────────────────────
+
+
+def _parse_tgju_usd_irr(data: dict) -> list[Edge]:
+    """Parse call1.tgju.org/ajax.json; price_dollar_rl is IRR per 1 USD."""
+    p = data["current"]["price_dollar_rl"]["p"]
+    rate = float(str(p).replace(",", ""))
+    if rate <= 0:
+        return []
+    return [Edge(
+        from_currency="USD",
+        to_currency="IRR",
+        via="Open market (IR, TGJU)",
+        fee_pct=0.0,
+        estimated_minutes=0,
+        instructions="Iran free/open-market USD rate (TGJU) — reference only",
+        exchange_rate=rate,
+    )]
+
+
+async def get_tgju_edges() -> list[Edge]:
+    """Fetch Iran open-market USD/IRR from TGJU."""
+    now = time.monotonic()
+    if _tgju_cache["edges"] and (now - _tgju_cache["ts"]) < TGJU_TTL:
+        return _tgju_cache["edges"]
+    try:
+        async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
+            resp = await client.get("https://call1.tgju.org/ajax.json")
+            resp.raise_for_status()
+            edges = _parse_tgju_usd_irr(resp.json())
+        _tgju_cache["edges"] = edges
+        _tgju_cache["ts"] = now
+        logger.info(f"TGJU: loaded {len(edges)} edges")
+        return edges
+    except Exception as e:
+        logger.warning(f"TGJU adapter failed: {e}")
+        return _tgju_cache["edges"]
 
 
 # ── CriptoYa (Argentina crypto exchange rates) ────────────────────────────
@@ -636,50 +621,237 @@ async def get_criptoya_edges() -> list[Edge]:
     return edges
 
 
+# ── CriptoYa extra pairs (MXN, BRL, COP, PEN) ──────────────────────────────
+
+CRIPTOYA_PAIR_FIATS = ("MXN", "BRL", "COP", "PEN")
+CRIPTOYA_PAIR_AMOUNT = CRIPTOYA_QUOTED_USDT
+CRIPTOYA_OUTLIER_PCT = 5.0  # drop quotes this far from the pair's median
+
+
+def _criptoya_pair_edges(fiat: str, data: dict) -> list[Edge]:
+    """Turn one CriptoYa /api/usdt/<fiat>/<amount> payload into edges.
+
+    totalAsk = fiat paid per USDT bought (fees included); totalBid = fiat
+    received per USDT sold. One edge per exchange per direction. Zero or
+    wildly off quotes (stale P2P books) are dropped per direction.
+    """
+    from statistics import median
+
+    def _num(info: dict, key: str) -> float | None:
+        try:
+            v = float(info.get(key) or 0)
+        except (TypeError, ValueError):
+            return None
+        return v if v > 0 else None
+
+    rows = {
+        name: (_num(info, "totalAsk"), _num(info, "totalBid"))
+        for name, info in data.items() if isinstance(info, dict)
+    }
+
+    def _sane(idx: int) -> dict[str, float]:
+        vals = {n: r[idx] for n, r in rows.items() if r[idx]}
+        if not vals:
+            return {}
+        med = median(vals.values())
+        return {
+            n: v for n, v in vals.items()
+            if abs(v - med) / med * 100 <= CRIPTOYA_OUTLIER_PCT
+        }
+
+    asks, bids = _sane(0), _sane(1)
+    edges: list[Edge] = []
+    for name in rows:
+        via = f"{name} (CriptoYa)"
+        if name in bids:
+            edges.append(Edge(
+                from_currency="USDT", to_currency=fiat, via=via,
+                fee_pct=0.0, estimated_minutes=10,
+                instructions=f"Sell USDT for {fiat} on {name} (rate via CriptoYa)",
+                exchange_rate=bids[name],
+                max_amount=float(CRIPTOYA_MAX_USDT),
+            ))
+        if name in asks:
+            edges.append(Edge(
+                from_currency=fiat, to_currency="USDT", via=via,
+                fee_pct=0.0, estimated_minutes=10,
+                instructions=f"Buy USDT with {fiat} on {name} (rate via CriptoYa)",
+                exchange_rate=1.0 / asks[name],
+                max_amount=round(CRIPTOYA_MAX_USDT * asks[name], 2),
+            ))
+    return edges
+
+
+async def get_criptoya_pairs_edges() -> list[Edge]:
+    """USDT<->MXN/BRL/COP/PEN from LatAm exchanges via CriptoYa (cache 5 min)."""
+    now = time.monotonic()
+    if _criptoya_pairs_cache["edges"] and (now - _criptoya_pairs_cache["ts"]) < CRIPTOYA_TTL:
+        return _criptoya_pairs_cache["edges"]
+
+    edges: list[Edge] = []
+    ok = 0
+    async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
+        for fiat in CRIPTOYA_PAIR_FIATS:
+            try:
+                resp = await client.get(
+                    f"https://criptoya.com/api/usdt/{fiat.lower()}/{CRIPTOYA_PAIR_AMOUNT}"
+                )
+                resp.raise_for_status()
+                edges.extend(_criptoya_pair_edges(fiat, resp.json()))
+                ok += 1
+            except Exception as e:
+                logger.warning(f"CriptoYa pairs {fiat} failed: {e}")
+
+    if not ok:
+        return _criptoya_pairs_cache["edges"]
+    _criptoya_pairs_cache["edges"] = edges
+    _criptoya_pairs_cache["ts"] = now
+    logger.info(f"CriptoYa pairs: loaded {len(edges)} edges ({ok}/{len(CRIPTOYA_PAIR_FIATS)} fiats)")
+    return edges
+
+
 # ── BCB PTAX (Brazil official rate) ────────────────────────────────────────
 
 
 async def get_bcb_edges() -> list[Edge]:
-    """Fetch official USD/BRL PTAX rate from the Brazilian Central Bank."""
+    """Fetch the latest official USD/BRL PTAX rate from the Brazilian Central Bank.
+
+    PTAX is published on business days only, after ~13:00 Brasília. Asking for
+    "today" returned nothing on weekends, holidays and every morning, so ask
+    for the last 10 days and keep the newest quote.
+    """
     now = time.monotonic()
     if _bcb_cache["edges"] and (now - _bcb_cache["ts"]) < BCB_TTL:
         return _bcb_cache["edges"]
 
     edges: list[Edge] = []
     try:
-        today = datetime.now(timezone.utc).strftime("%m-%d-%Y")
+        end = datetime.now(timezone.utc)
+        start = end - timedelta(days=10)
         url = (
             "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
-            f"CotacaoDolarDia(dataCotacao=@dataCotacao)"
-            f"?@dataCotacao='{today}'&$format=json"
+            "CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
+            f"?@dataInicial='{start:%m-%d-%Y}'&@dataFinalCotacao='{end:%m-%d-%Y}'&$format=json"
         )
         async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
             resp = await client.get(url)
             resp.raise_for_status()
             data = resp.json()
-
-        values = data.get("value", [])
-        if values:
-            cotacao_venda = values[0].get("cotacaoVenda")
-            if cotacao_venda:
-                edges.append(Edge(
-                    from_currency="USD",
-                    to_currency="BRL",
-                    via="BCB PTAX (BR)",
-                    fee_pct=0.0,
-                    estimated_minutes=0,
-                    instructions="Brazilian Central Bank official rate — reference only",
-                    exchange_rate=float(cotacao_venda),
-                ))
-
-        _bcb_cache["edges"] = edges
-        _bcb_cache["ts"] = now
+        edges = _bcb_edges_from(data)
+        if edges:
+            _bcb_cache["edges"] = edges
+            _bcb_cache["ts"] = now
         logger.info(f"BCB: loaded {len(edges)} edges")
     except Exception as e:
         logger.warning(f"BCB adapter failed: {e}")
         return _bcb_cache["edges"]
 
-    return edges
+    return edges or _bcb_cache["edges"]
+
+
+def _bcb_edges_from(data: dict) -> list[Edge]:
+    values = [v for v in data.get("value", []) if v.get("cotacaoVenda")]
+    if not values:
+        return []
+    last = max(values, key=lambda v: v.get("dataHoraCotacao", ""))
+    return [Edge(
+        from_currency="USD", to_currency="BRL", via="BCB PTAX (BR)", fee_pct=0.0,
+        estimated_minutes=0,
+        instructions=f"Brazilian Central Bank PTAX rate of {last.get('dataHoraCotacao', '')[:10]} — reference only",
+        exchange_rate=float(last["cotacaoVenda"]),
+    )]
+
+
+# ── Banguat (Guatemala official reference rate) ────────────────────────────
+
+_banguat_cache: dict = {"edges": [], "ts": 0.0}
+BANGUAT_URL = "https://www.banguat.gob.gt/variables/ws/TipoCambio.asmx"
+BANGUAT_SOAP = (
+    '<?xml version="1.0" encoding="utf-8"?><soap:Envelope '
+    'xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>'
+    '<TipoCambioDia xmlns="http://www.banguat.gob.gt/variables/ws/" /></soap:Body></soap:Envelope>'
+)
+
+
+def _banguat_edges_from(xml_text: str) -> list[Edge]:
+    import re as _re
+    m = _re.search(r"<referencia>([0-9.]+)</referencia>", xml_text)
+    if not m:
+        return []
+    d = _re.search(r"<fecha>([0-9/]+)</fecha>", xml_text)
+    rate = float(m.group(1))
+    if not 4 < rate < 15:  # GTQ per USD has sat near 7.6-7.9 for two decades
+        return []
+    return [Edge(
+        from_currency="USD", to_currency="GTQ", via="Banguat (GT)", fee_pct=0.0,
+        estimated_minutes=0,
+        instructions=f"Banco de Guatemala reference rate of {d.group(1) if d else 'today'} — reference only",
+        exchange_rate=rate,
+    )]
+
+
+async def get_banguat_edges() -> list[Edge]:
+    """Official USD/GTQ reference rate (Banco de Guatemala public SOAP service, no key)."""
+    now = time.monotonic()
+    if _banguat_cache["edges"] and (now - _banguat_cache["ts"]) < BCB_TTL:
+        return _banguat_cache["edges"]
+    try:
+        async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
+            resp = await client.post(BANGUAT_URL, content=BANGUAT_SOAP, headers={
+                "Content-Type": "text/xml; charset=utf-8",
+                "SOAPAction": '"http://www.banguat.gob.gt/variables/ws/TipoCambioDia"'})
+            resp.raise_for_status()
+        edges = _banguat_edges_from(resp.text)
+        if edges:
+            _banguat_cache.update(edges=edges, ts=now)
+        return edges or _banguat_cache["edges"]
+    except Exception as e:
+        logger.warning(f"Banguat adapter failed: {e}")
+        return _banguat_cache["edges"]
+
+
+# ── BCRP (Peru official interbank rate) ────────────────────────────────────
+
+_bcrp_cache: dict = {"edges": [], "ts": 0.0}
+
+
+def _bcrp_edges_from(data: dict) -> list[Edge]:
+    for period in reversed(data.get("periods", [])):
+        try:
+            rate = float(period["values"][0])
+        except (KeyError, IndexError, TypeError, ValueError):  # "n.d." on holidays
+            continue
+        if not 2 < rate < 6:
+            return []
+        return [Edge(
+            from_currency="USD", to_currency="PEN", via="BCRP (PE)", fee_pct=0.0,
+            estimated_minutes=0,
+            instructions=f"Banco Central de Reserva del Perú interbank rate of {period.get('name', '')} — reference only",
+            exchange_rate=rate,
+        )]
+    return []
+
+
+async def get_bcrp_edges() -> list[Edge]:
+    """Official USD/PEN interbank sell rate (BCRP series PD04638PD, public API, no key)."""
+    now = time.monotonic()
+    if _bcrp_cache["edges"] and (now - _bcrp_cache["ts"]) < BCB_TTL:
+        return _bcrp_cache["edges"]
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(days=12)
+    url = ("https://estadisticas.bcrp.gob.pe/estadisticas/series/api/PD04638PD/json/"
+           f"{start:%Y-%m-%d}/{end:%Y-%m-%d}")
+    try:
+        async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+        edges = _bcrp_edges_from(resp.json())
+        if edges:
+            _bcrp_cache.update(edges=edges, ts=now)
+        return edges or _bcrp_cache["edges"]
+    except Exception as e:
+        logger.warning(f"BCRP adapter failed: {e}")
+        return _bcrp_cache["edges"]
 
 
 # ── Banxico (Mexico official rate) ─────────────────────────────────────────
@@ -786,14 +958,6 @@ async def get_trm_edges() -> list[Edge]:
     return edges
 
 
-# ── LiraRate (stub) ────────────────────────────────────────────────────────
-
-
-async def get_lirarate_edges() -> list[Edge]:
-    """LiraRate removed (endpoint 404, Lebanon niche)."""
-    return []
-
-
 # ── Yadio (LatAm P2P rates) ─────────────────────────────────────────────
 
 
@@ -857,7 +1021,7 @@ async def get_yadio_edges() -> list[Edge]:
 # ── VALR (South Africa) ─────────────────────────────────────────────────
 
 VALR_ZAR_PAIRS = {"BTCZAR", "ETHZAR", "USDCZAR", "USDTZAR"}
-VALR_FEE = 0.75
+VALR_FEE = VALR_TAKER_PCT
 
 
 async def get_valr_edges() -> list[Edge]:
@@ -1258,6 +1422,18 @@ async def get_binance_p2p_edges() -> list[Edge]:
 # ── TCMB (Turkey Central Bank) ─────────────────────────────────────────────
 
 
+def _tcmb_ssl_context() -> ssl.SSLContext:
+    """tcmb.gov.tr stopped sending its intermediate (Dec 2026), so supply it.
+
+    The chain is still fully verified up to a root in certifi's store.
+    The intermediate (GeoTrust EV RSA CA G2) is valid until 2030-07-02; their site certificate ends 2027-01-21,
+    so if this source goes stale then, read the new issuer with `openssl s_client` and replace the file.
+    """
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    ctx.load_verify_locations(cafile=str(Path(__file__).parent / "certs" / "geotrust-ev-rsa-g2.pem"))
+    return ctx
+
+
 async def get_tcmb_edges() -> list[Edge]:
     """Fetch official USD/TRY rate from Turkey Central Bank XML feed."""
     now = time.monotonic()
@@ -1266,7 +1442,7 @@ async def get_tcmb_edges() -> list[Edge]:
 
     edges: list[Edge] = []
     try:
-        async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
+        async with httpx.AsyncClient(headers=HEADERS, timeout=15, verify=_tcmb_ssl_context()) as client:
             resp = await client.get("https://www.tcmb.gov.tr/kurlar/today.xml")
             resp.raise_for_status()
 
@@ -1785,119 +1961,6 @@ async def get_uphold_edges() -> list[Edge]:
     return edges
 
 
-# ── OFX ─────────────────────────────────────────────────────────────────────
-
-OFX_FEE = 0.50
-
-
-_ofx_token_cache: dict = {"token": "", "ts": 0.0}
-_OFX_TOKEN_TTL = 3000  # ~50 min (tokens last 60 min)
-
-
-async def _ofx_get_token(client: httpx.AsyncClient) -> str | None:
-    """Get OFX OAuth2 access token using client credentials."""
-    now = time.monotonic()
-    if _ofx_token_cache["token"] and (now - _ofx_token_cache["ts"]) < _OFX_TOKEN_TTL:
-        return _ofx_token_cache["token"]
-    cid = os.environ.get("OFX_CLIENT_ID", "")
-    secret = os.environ.get("OFX_CLIENT_SECRET", "")
-    if not cid or not secret:
-        return None
-    try:
-        resp = await client.post(
-            "https://sandbox.api.ofx.com/v1/oauth/token",
-            data={"grant_type": "client_credentials",
-                  "client_id": cid, "client_secret": secret,
-                  "scope": "ofxrates"},
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-            timeout=10,
-        )
-        resp.raise_for_status()
-        token = resp.json().get("access_token", "")
-        if token:
-            _ofx_token_cache["token"] = token
-            _ofx_token_cache["ts"] = now
-        return token
-    except Exception as e:
-        logger.warning(f"OFX token failed: {e}")
-        return None
-
-
-async def get_ofx_edges() -> list[Edge]:
-    """Fetch live rates from OFX Rates API (OAuth2).
-    Requires OFX_CLIENT_ID + OFX_CLIENT_SECRET env vars.
-    Register free at https://developer.ofx.com/rates-api
-    """
-    # OFX disabled until production API access is approved (sandbox returns 401 on rates)
-    # Re-enable by setting OFX_ENABLED=1 in .env
-    if not os.environ.get("OFX_ENABLED"):
-        return []
-    cid = os.environ.get("OFX_CLIENT_ID", "")
-    if not cid:
-        return []
-
-    now = time.monotonic()
-    if _ofx_cache["edges"] and (now - _ofx_cache["ts"]) < OFX_TTL:
-        return _ofx_cache["edges"]
-
-    edges: list[Edge] = []
-    corridors = [
-        ("USD", "MXN"), ("USD", "EUR"), ("USD", "GBP"), ("USD", "AUD"),
-        ("USD", "CAD"), ("USD", "INR"), ("USD", "PHP"), ("USD", "BRL"),
-        ("USD", "NGN"), ("USD", "KES"), ("USD", "ZAR"), ("USD", "SGD"),
-        ("EUR", "GBP"), ("EUR", "USD"), ("EUR", "MXN"), ("EUR", "INR"),
-        ("GBP", "USD"), ("GBP", "EUR"), ("GBP", "INR"),
-        ("AUD", "USD"), ("AUD", "GBP"), ("CAD", "USD"),
-    ]
-    try:
-        async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
-            token = await _ofx_get_token(client)
-            if not token:
-                logger.warning("OFX: no token — skipping")
-                return _ofx_cache.get("edges", [])
-
-            for source, dest in corridors:
-                try:
-                    resp = await client.get(
-                        f"https://sandbox.api.ofx.com/v1/rates/spot?CCYPair={source}{dest}",
-                        headers={"Authorization": f"Bearer {token}"},
-                    )
-                    resp.raise_for_status()
-                    data = resp.json()
-                    rate = float(data.get("rate", 0) or data.get("customerRate", 0) or 0)
-                    if not rate:
-                        continue
-                    edges.append(Edge(
-                        from_currency=source,
-                        to_currency=dest,
-                        via="OFX",
-                        fee_pct=0.4,
-                        estimated_minutes=1440,
-                        instructions=f"Transfer {source} to {dest} via OFX — ~1 business day",
-                        exchange_rate=rate,
-                    ))
-                    edges.append(Edge(
-                        from_currency=dest,
-                        to_currency=source,
-                        via="OFX",
-                        fee_pct=0.4,
-                        estimated_minutes=1440,
-                        instructions=f"Transfer {dest} to {source} via OFX — ~1 business day",
-                        exchange_rate=1.0 / rate,
-                    ))
-                except Exception as inner_e:
-                    logger.warning(f"OFX {source}->{dest} failed: {inner_e}")
-
-        _ofx_cache["edges"] = edges
-        _ofx_cache["ts"] = now
-        logger.info(f"OFX: loaded {len(edges)} edges")
-    except Exception as e:
-        logger.warning(f"OFX adapter failed: {e}")
-        return _ofx_cache["edges"]
-
-    return edges
-
-
 # ── Coinbase (USD pairs) ─────────────────────────────────────────────────
 
 COINBASE_PAIRS = ["BTC-USD", "ETH-USD", "USDT-USD"]
@@ -2228,64 +2291,109 @@ async def get_independentreserve_edges() -> list[Edge]:
     return edges
 
 
-# ── CryptoCompare ─────────────────────────────────────────────────────────────
+# ── Coinpaprika (USDT reference) ─────────────────────────────────────────────
 
-async def get_cryptocompare_edges() -> list[Edge]:
-    """Fetch composite crypto-to-fiat rates from CryptoCompare (free tier, no auth needed)."""
-    now = time.monotonic()
-    if now - _cryptocompare_cache["ts"] < CRYPTOCOMPARE_TTL and _cryptocompare_cache["edges"]:
-        return _cryptocompare_cache["edges"]
+COINPAPRIKA_URL = "https://api.coinpaprika.com/v1/tickers/usdt-tether"
+# Crypto quotes are skipped: this feed is a USDT->fiat reference only.
+COINPAPRIKA_SKIP = {"BTC", "ETH"}
 
+
+def parse_coinpaprika_edges(data: dict) -> list[Edge]:
+    """Parse a Coinpaprika ticker payload into USDT<->fiat/USD reference edges."""
     edges: list[Edge] = []
-    cryptos = ["BTC", "ETH", "USDT", "USDC"]
-    # Fiats that CoinGecko might miss or rate-limit on
-    fiats = ["USD", "EUR", "GBP", "JPY", "KRW", "CAD", "AUD", "CHF", "CNY", "HKD",
-             "SGD", "TWD", "MXN", "BRL", "ARS", "COP", "CLP", "PEN", "INR", "PKR",
-             "BDT", "PHP", "IDR", "THB", "VND", "MYR", "NGN", "KES", "GHS", "ZAR",
-             "TRY", "UAH", "PLN", "CZK", "RON", "ILS", "AED", "SAR", "EGP",
-             "XOF", "XAF", "TZS", "UGX", "RWF", "PYG", "UYU", "DOP", "GTQ",
-             "HNL", "NIO", "CRC", "BOB", "GEL", "NPR"]
-
-    try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            # CryptoCompare allows up to 50 tsyms per call
-            fiat_str = ",".join(fiats)
-            for crypto in cryptos:
-                url = f"https://min-api.cryptocompare.com/data/price?fsym={crypto}&tsyms={fiat_str}"
-                resp = await client.get(url)
-                if resp.status_code != 200:
-                    continue
-                data = resp.json()
-                for fiat, rate in data.items():
-                    if not isinstance(rate, (int, float)) or rate <= 0:
-                        continue
-                    # crypto → fiat
-                    edges.append(Edge(
-                        from_currency=crypto,
-                        to_currency=fiat,
-                        via="CryptoCompare",
-                        fee_pct=0.5,
-                        estimated_minutes=20,
-                        instructions=f"Market rate {crypto}\u2192{fiat} (CryptoCompare composite)",
-                        exchange_rate=rate,
-                    ))
-                    # fiat → crypto
-                    edges.append(Edge(
-                        from_currency=fiat,
-                        to_currency=crypto,
-                        via="CryptoCompare",
-                        fee_pct=0.5,
-                        estimated_minutes=20,
-                        instructions=f"Market rate {fiat}\u2192{crypto} (CryptoCompare composite)",
-                        exchange_rate=1.0 / rate,
-                    ))
-
-        _cryptocompare_cache["edges"] = edges
-        _cryptocompare_cache["ts"] = now
-        logger.info(f"CryptoCompare: loaded {len(edges)} edges for {len(cryptos)} cryptos \u00d7 {len(fiats)} fiats")
-    except Exception as e:
-        logger.warning(f"CryptoCompare adapter failed: {e}")
-        return _cryptocompare_cache["edges"]
-
+    quotes = (data or {}).get("quotes") or {}
+    for fiat, q in quotes.items():
+        price = (q or {}).get("price")
+        if fiat in COINPAPRIKA_SKIP or isinstance(price, bool):
+            continue
+        if not isinstance(price, (int, float)) or price <= 0:
+            continue
+        edges.append(Edge(
+            from_currency="USDT", to_currency=fiat, via="Coinpaprika",
+            fee_pct=0.0, estimated_minutes=5,
+            instructions=f"Reference rate USDT\u2192{fiat} (Coinpaprika)",
+            exchange_rate=price,
+        ))
+        edges.append(Edge(
+            from_currency=fiat, to_currency="USDT", via="Coinpaprika",
+            fee_pct=0.0, estimated_minutes=5,
+            instructions=f"Reference rate {fiat}\u2192USDT (Coinpaprika)",
+            exchange_rate=1.0 / price,
+        ))
     return edges
-# Bridge edges enabled 2026-03-23T17:10
+
+
+async def get_coinpaprika_edges() -> list[Edge]:
+    """Fetch the USDT reference price from Coinpaprika (free, keyless)."""
+    now = time.monotonic()
+    if _coinpaprika_cache["edges"] and (now - _coinpaprika_cache["ts"]) < COINPAPRIKA_TTL:
+        return _coinpaprika_cache["edges"]
+    try:
+        async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
+            resp = await client.get(COINPAPRIKA_URL)
+            if resp.status_code != 200:
+                return _coinpaprika_cache["edges"]
+            edges = parse_coinpaprika_edges(resp.json())
+        _coinpaprika_cache["edges"] = edges
+        _coinpaprika_cache["ts"] = now
+        logger.info(f"Coinpaprika: loaded {len(edges)} edges")
+        return edges
+    except Exception as e:
+        logger.warning(f"Coinpaprika adapter failed: {e}")
+        return _coinpaprika_cache["edges"]
+
+
+# ── CoinLore (ETH/USD anchor) ────────────────────────────────────────────────
+
+COINLORE_URL = "https://api.coinlore.net/api/ticker/?id=80"
+COINLORE_SYMBOLS = {"ETH"}
+
+
+def parse_coinlore_edges(data) -> list[Edge]:
+    """Parse a CoinLore ticker payload (a list of one coin) into COIN<->USD edges."""
+    edges: list[Edge] = []
+    if not isinstance(data, list):
+        return edges
+    for coin in data:
+        symbol = str((coin or {}).get("symbol", "")).upper()
+        if symbol not in COINLORE_SYMBOLS:
+            continue
+        try:
+            price = float(coin.get("price_usd"))
+        except (TypeError, ValueError):
+            continue
+        if price <= 0:
+            continue
+        edges.append(Edge(
+            from_currency=symbol, to_currency="USD", via="CoinLore",
+            fee_pct=0.0, estimated_minutes=20,
+            instructions=f"Market rate {symbol}\u2192USD (CoinLore)",
+            exchange_rate=price,
+        ))
+        edges.append(Edge(
+            from_currency="USD", to_currency=symbol, via="CoinLore",
+            fee_pct=0.0, estimated_minutes=20,
+            instructions=f"Market rate USD\u2192{symbol} (CoinLore)",
+            exchange_rate=1.0 / price,
+        ))
+    return edges
+
+
+async def get_coinlore_edges() -> list[Edge]:
+    """Fetch the CoinLore USD anchor (free, keyless)."""
+    now = time.monotonic()
+    if _coinlore_cache["edges"] and (now - _coinlore_cache["ts"]) < COINLORE_TTL:
+        return _coinlore_cache["edges"]
+    try:
+        async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
+            resp = await client.get(COINLORE_URL)
+            if resp.status_code != 200:
+                return _coinlore_cache["edges"]
+            edges = parse_coinlore_edges(resp.json())
+        _coinlore_cache["edges"] = edges
+        _coinlore_cache["ts"] = now
+        logger.info(f"CoinLore: loaded {len(edges)} edges")
+        return edges
+    except Exception as e:
+        logger.warning(f"CoinLore adapter failed: {e}")
+        return _coinlore_cache["edges"]

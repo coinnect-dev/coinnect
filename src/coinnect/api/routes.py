@@ -9,11 +9,14 @@ from collections import OrderedDict, defaultdict
 from datetime import datetime, UTC
 
 from fastapi import APIRouter, Query, HTTPException, Header, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from coinnect import alerts
 from coinnect.exchanges.ccxt_adapter import SUPPORTED_EXCHANGES
 from coinnect.net import client_ip as _get_client_ip
-from coinnect.routing.engine import build_public_quote
+from coinnect.routing import venue_terms
+from coinnect.routing.engine import FIAT_HUBS, build_public_quote
+from coinnect.routing.fiat_access import not_offered
 
 router = APIRouter(prefix="/v1")
 
@@ -47,27 +50,26 @@ async def _public_quote(all_edges: list, edges_ts: float, from_: str, to: str, a
 
 
 def _rate_limit_error(info: dict) -> HTTPException:
-    """Build a 429 with a helpful human-readable message."""
+    """A 429 that says what ran out, when it comes back, and what to do. The body keeps the plain
+    ``detail`` string; Retry-After (seconds) and X-RateLimit-Reason/-Tier carry it for machines and the page."""
+    from coinnect.db.keys import seconds_to_reset
     tier   = info.get("tier", "anonymous")
     limit  = info.get("limit", 0)
     reason = info.get("reason", "limit_reached")
+    wait = seconds_to_reset(reason)
+    key_hint = "Get a free API key at https://coinnect.bot/#api: 1,000/day, 100/hour, no signup."
 
     if reason == "hourly_limit":
-        detail = (
-            f"You can only make {limit} searches per hour on the {tier} plan. "
-            "Try again at the top of the next hour. "
-            "Get a free API key at coinnect.bot/#pricing — 1,000/day, 100/hour, no signup."
-        )
+        detail = (f"You can only make {limit} searches per hour on the {tier} plan. "
+                  f"Try again at the top of the next hour. {key_hint}")
     elif reason == "daily_limit":
-        detail = (
-            f"You can only make {limit} searches per day on the {tier} plan. "
-            "Try again tomorrow. "
-            "Get a free API key at coinnect.bot/#pricing — 1,000/day, no signup."
-        )
+        detail = (f"You can only make {limit} searches per day on the {tier} plan. "
+                  f"Try again tomorrow (the day resets at 00:00 UTC). {key_hint}")
+    elif reason == "site_busy":
+        detail = "The site is very busy right now. Try again in a few minutes."
     else:
-        detail = "Rate limit reached. Get a free API key at coinnect.bot/#pricing — no signup required."
-
-    return HTTPException(status_code=429, detail=detail)
+        detail = f"Rate limit reached. {key_hint}"
+    return HTTPException(status_code=429, detail=detail, headers={"Retry-After": str(wait), "X-RateLimit-Reason": reason, "X-RateLimit-Tier": tier})
 
 
 async def _log_search(from_c, to_c, amount, routes_found, api_key, user_agent, source):
@@ -90,6 +92,11 @@ class StepOut(BaseModel):
     exchange_rate: float = 1.0
     min_amount: float | None = None
     max_amount: float | None = None
+    # what this number leaves out (see coinnect.routing.venue_terms)
+    fee_status: str | None = None     # included | unverified | not_included
+    fee_note: str | None = None
+    quoted_for: dict | None = None    # {amount, currency}: the size the price was asked for, when it was only one
+    access: str | None = None         # confirmed | unconfirmed: did we read that the venue takes this fiat in its home country
 
 
 class RouteOut(BaseModel):
@@ -101,6 +108,13 @@ class RouteOut(BaseModel):
     they_receive: float
     they_receive_currency: str
     steps: list[StepOut]
+    # where the number comes from and how it compares with the market (see coinnect.annotate)
+    state: str | None = None          # live | estimate | survey | table
+    state_note: str | None = None
+    kind: str | None = None           # crypto | transfer
+    vs_market_pct: float | None = None
+    fees_not_included: list[str] = []  # bank_deposit | bank_withdrawal | network_transfer | trading_fee
+    time_not_included: list[str] = []  # bank_deposit | bank_withdrawal: a bank transfer can take 0 to 3 business days
 
 
 class AmountRange(BaseModel):
@@ -114,7 +128,10 @@ class QuoteOut(BaseModel):
     amount: float
     generated_at: datetime
     amount_range: AmountRange | None = None
+    market_rate: float | None = None   # fused mid-market, units of `to` per 1 `from`; None where sources conflict
+    market: dict | None = None         # how it was fused: n, spread_pct, agreement, official, sources[] (coinnect.fusion)
     routes: list[RouteOut]
+    not_offered: list[dict] = []       # venues left out because they do not serve the country of that currency
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────
@@ -128,9 +145,11 @@ async def quote_instant(
     """Return a pre-computed quote for tracked corridors. 204 when nothing is cached:
     a miss is the normal case for most amounts, not an error."""
     import time
+    from coinnect import REFRESH_INTERVAL_S
     from coinnect.main import _quote_cache, quote_cache_key
     cached = _quote_cache.get(quote_cache_key(from_.upper(), to.upper(), amount))
-    if not cached or (time.monotonic() - cached["ts"]) > 300:
+    # one refresh interval plus the refresh's own run time and some slack
+    if not cached or (time.monotonic() - cached["ts"]) > REFRESH_INTERVAL_S + 120:
         return Response(status_code=204)
     result = cached["result"]
     return {
@@ -181,16 +200,25 @@ async def quote(
 
     # ── Rate limiting (skipped for paid MPP requests) ────────────────────────
     if not getattr(request.state, "mpp_paid", False):
-        from coinnect.db.keys import check_rate_limit, check_anonymous
+        from coinnect.db.keys import (check_rate_limit, check_anonymous, check_first_party,
+                                      is_first_party, is_internal)
         if x_api_key:
             allowed, info = check_rate_limit(x_api_key)
             if not allowed:
                 raise _rate_limit_error(info)
         else:
             ip = _get_client_ip(request)
-            allowed, info = check_anonymous(ip)
-            if not allowed:
-                raise _rate_limit_error(info)
+            internal = is_internal(ip)
+            if internal:
+                pass        # our own agents and monitors on the tailnet never use a visitor's quota
+            elif is_first_party(request.headers):
+                allowed, info = check_first_party(ip)    # the site's own pages: own, larger allowance
+                if not allowed:
+                    raise _rate_limit_error(info)
+            else:
+                allowed, info = check_anonymous(ip)      # anonymous API clients: 20/day, 50/hour
+                if not allowed:
+                    raise _rate_limit_error(info)
 
     # ── Fetch edges from background cache (instant, no network calls) ────────
     from coinnect.main import get_edges_snapshot
@@ -201,15 +229,45 @@ async def quote(
     result, amount_limits = await _public_quote(all_edges, snapshot["ts"], from_, to, amount)
     amount_range = AmountRange(min=amount_limits[0], max=amount_limits[1]) if amount_limits else None
 
-    source = "api" if x_api_key else "web"
+    source = "api" if x_api_key else ("internal" if locals().get("internal") else "web")
     asyncio.create_task(_log_search(from_, to, amount, len(result.routes), x_api_key, user_agent, source))
 
-    if not result.routes:
+    from coinnect import annotate, freshness, fusion, sanity
+    fresh = freshness.snapshot()["providers"]
+    kinds = {p["name"]: p["kind"] for p in fresh}
+    usd = await sanity.reference_usd_rates()
+    market = fusion.fuse(fusion.index(all_edges, snapshot["ts"]), {p["name"]: p["age_seconds"] for p in fresh},
+                         from_, to, usd, sanity.reference_age_s())
+    mid = market["rate"] if market else annotate.market_rate(from_, to, usd)
+
+    # No venue can carry it: with a reference rate we say so and show only that rate (200, routes []);
+    # with nothing at all the pair is unknown (404).
+    if not result.routes and not market and not mid:
         raise HTTPException(
             404,
             f"No routes found for {from_} → {to}. "
             "This corridor may not be supported yet. "
             "Check /v1/corridors for supported pairs."
+        )
+
+
+    def _route(r) -> RouteOut:
+        state, note = annotate.route_state(r.steps, kinds)
+        kind = annotate.route_class(r.steps, kinds)
+        return RouteOut(
+            rank=r.rank,
+            label=r.label,
+            total_cost_pct=r.total_cost_pct,
+            total_time_minutes=r.total_time_minutes,
+            you_send=r.you_send,
+            they_receive=r.they_receive,
+            they_receive_currency=r.they_receive_currency,
+            steps=[StepOut(**s.__dict__, **venue_terms.step_terms(s.via, s.from_currency, s.to_currency, kind)) for s in r.steps],
+            state=state,
+            state_note=note,
+            kind=kind,
+            **venue_terms.route_terms(r.steps, kind, lambda c: c in FIAT_HUBS),
+            vs_market_pct=annotate.vs_market_pct(r.they_receive, r.you_send, mid),
         )
 
     return QuoteOut(
@@ -218,19 +276,10 @@ async def quote(
         amount=result.amount,
         generated_at=result.generated_at,
         amount_range=amount_range,
-        routes=[
-            RouteOut(
-                rank=r.rank,
-                label=r.label,
-                total_cost_pct=r.total_cost_pct,
-                total_time_minutes=r.total_time_minutes,
-                you_send=r.you_send,
-                they_receive=r.they_receive,
-                they_receive_currency=r.they_receive_currency,
-                steps=[StepOut(**s.__dict__) for s in r.steps],
-            )
-            for r in result.routes
-        ],
+        market_rate=round(mid, 6) if mid else None,
+        market=market,
+        routes=[_route(r) for r in result.routes],
+        not_offered=not_offered(all_edges, from_, to),
     )
 
 
@@ -259,7 +308,7 @@ async def providers_status():
         _floatrates_cache, _yadio_cache, _bluelytics_cache,
         _criptoya_cache, _bcb_cache, _banxico_cache, _trm_cache,
         _frankfurter_cache, _currencyapi_cache, _binance_p2p_cache,
-        _uphold_cache,
+        _uphold_cache, _banguat_cache, _bcrp_cache,
     )
     from coinnect.exchanges.wise_adapter import _wise_rate_cache, _rate_cache as _wise_fx_cache
 
@@ -274,11 +323,14 @@ async def providers_status():
         'Banxico (MX)': _banxico_cache, 'TRM (CO)': _trm_cache,
         'Frankfurter': _frankfurter_cache, 'CurrencyAPI': _currencyapi_cache,
         'Binance P2P (live)': _binance_p2p_cache, 'Uphold': _uphold_cache,
+        'Banguat (GT)': _banguat_cache, 'BCRP (PE)': _bcrp_cache,
     }
+
+    from coinnect import source_health
 
     edges = get_cached_edges()
     if not edges:
-        return {"providers": []}
+        return {"providers": [], "sources": source_health.report()}
 
     providers: dict[str, dict] = {}
     for e in edges:
@@ -302,7 +354,40 @@ async def providers_status():
         })
     # Sort: freshest first (lowest age), None (no cache) last
     result.sort(key=lambda x: (x["age_seconds"] is None, x["age_seconds"] or 999999))
-    return {"providers": result, "total_edges": len(edges)}
+
+    # Freshness of every provider (not only the cached ones), estimates marked.
+    from coinnect import annotate, freshness
+    fr = freshness.snapshot()
+    by_name = {r["name"]: r for r in fr["providers"]}
+    for row in result:
+        f = by_name.get(row["name"])
+        if f:
+            row["kind"] = f["kind"]
+            row["last_ok"] = f["last_ok"]
+            row["stale"] = f["stale"]
+            row["rejected_edges"] = f["rejected_edges"]
+            if row["age_seconds"] is None:
+                row["age_seconds"] = f["age_seconds"]
+        # an adapter serving its own cache for over a day means a dead upstream
+        row["data_stale"] = bool(row["age_seconds"] and row["age_seconds"] > 26 * 3600)
+        row["group"] = annotate.provider_group(row["name"], row.get("kind", "live"))
+    present = {r["name"] for r in result}
+    gone = [{"name": r["name"], "kind": r["kind"], "edges": 0, "corridors": 0,
+             "age_seconds": r["age_seconds"], "last_ok": r["last_ok"], "stale": True,
+             "rejected_edges": 0, "data_stale": True,
+             "group": annotate.provider_group(r["name"], r["kind"])}
+            for r in fr["providers"] if r["name"] not in present]
+    summary = {k: fr[k] for k in ("last_refresh", "refresh_interval_seconds",
+                                  "stale_after_seconds", "live_fresh", "live_stale",
+                                  "estimates", "fee_tables", "stale_names")}
+    allp = result + gone
+    answering = {r["name"] for r in allp if not r.get("stale") and r.get("edges")}
+    summary["not_answering"] = (
+        [{"name": r["name"], "why": "no fresh answer"} for r in allp if r.get("stale")]
+        + [{"name": n, "why": why} for n, why in annotate.KNOWN_OFF.items() if n not in answering and n not in present]
+    )
+    return {"providers": allp, "total_edges": len(edges), "summary": summary,
+            "sources": source_health.report()}
 
 
 @router.get("/corridors", summary="List active currency corridors")
@@ -333,9 +418,9 @@ async def history(
 ):
     """
     Returns time-series of the best route's fee% and received amount for a corridor.
-    Snapshots captured every 3 minutes for key corridors.
+    Snapshots captured every 5 minutes for key corridors.
     """
-    from coinnect.db.history import get_history, get_stats
+    from coinnect.db.history import SERIES_NOTE, get_history, get_stats
     if minutes is not None:
         minutes_back = minutes
     elif days is not None:
@@ -351,6 +436,7 @@ async def history(
         "minutes": minutes_back,
         "points": points,
         "stats": stats,
+        "series_note": SERIES_NOTE,
     }
 
 
@@ -388,7 +474,7 @@ async def snapshot_daily(
     """
     Download a full-day CSV snapshot of best-route rates for all tracked corridors.
 
-    Each row = one 3-minute capture: corridor, amount, best cost %, received amount, provider path.
+    Each row = one 5-minute capture: corridor, amount, best cost %, received amount, provider path.
 
     Free, no key required. Intended for researchers, bots, and bulk analysis.
     Publish the data: cite as Coinnect Open Rate Data (coinnect.bot).
@@ -416,7 +502,7 @@ async def snapshot_daily(
         """, (day,)).fetchall()
 
     if not rows:
-        raise HTTPException(404, f"No data for {day} yet. Snapshots are captured every 3 minutes for key corridors.")
+        raise HTTPException(404, f"No data for {day} yet. Snapshots are captured every 5 minutes for key corridors.")
 
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -453,7 +539,7 @@ async def snapshot_permalink(snapshot_id: int):
 @router.get("/snapshot/meta", summary="Available daily snapshots — open data")
 async def snapshot_meta():
     """List available dates with row counts. Use with /v1/snapshot/daily?date=YYYY-MM-DD."""
-    from coinnect.db.history import _connect, _normalize_ts
+    from coinnect.db.history import SERIES_NOTE, _connect, _normalize_ts
     ts = _normalize_ts("captured_at")
     with _connect() as conn:
         rows = conn.execute(f"""
@@ -465,10 +551,11 @@ async def snapshot_meta():
         """).fetchall()
     return {
         "dataset": "Coinnect Open Rate Data",
-        "description": "Best-route fee% and received amount for key corridors, captured every 3 minutes.",
+        "description": "Best-route fee% and received amount for key corridors, captured every 5 minutes.",
         "license": "CC-BY 4.0",
         "cite_as": "Coinnect (coinnect.bot) Open Rate Data",
         "download": "/v1/snapshot/daily?date=YYYY-MM-DD",
+        "series_note": SERIES_NOTE,
         "available_days": [{"date": r["day"], "rows": r["rows"]} for r in rows],
     }
 
@@ -584,6 +671,61 @@ async def verify_rate(request: Request, body: RateReport):
     }
 
 
+# ── Rate alerts ───────────────────────────────────────────────────────────────
+
+_alert_timestamps: dict[str, list[float]] = defaultdict(list)
+_ALERTS_MAX_PER_HOUR = 5
+
+
+def _alerts_on() -> None:
+    if not alerts.enabled():
+        raise HTTPException(404, "Rate alerts are not available.")
+
+
+class RateAlert(BaseModel):
+    from_currency: str
+    to_currency: str
+    amount: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
+    rate: float = Field(gt=0, allow_inf_nan=False, description="Units of to_currency received per unit of from_currency, after all fees")
+    webhook_url: str = Field(max_length=500, description="https address that receives one POST")
+
+
+@router.post("/alerts", status_code=201, summary="Get one webhook call when a corridor reaches your rate", tags=["Alerts"],
+             include_in_schema=alerts.enabled())
+async def create_alert(request: Request, body: RateAlert):
+    """
+    No account and no email. We first POST `{"type": "challenge", "challenge": "..."}` to your address and keep the
+    alert only if a 2xx answer contains that value. When the best route gives your rate or better we POST
+    `{"type": "rate_alert", ...}` once and delete the alert. It also ends after 90 days.
+    Keep the `id`: `DELETE /v1/alerts/{id}` cancels it.
+    """
+    from coinnect.seo_pages import CURRENCY_NAMES
+
+    _alerts_on()
+
+    from_c, to_c = body.from_currency.upper(), body.to_currency.upper()
+    if from_c not in CURRENCY_NAMES or to_c not in CURRENCY_NAMES or from_c == to_c:
+        raise HTTPException(400, "Unknown currency pair.")
+    ip = _get_client_ip(request)
+    now_mono = time.monotonic()
+    _alert_timestamps[ip] = [t for t in _alert_timestamps[ip] if now_mono - t < 3600]
+    if len(_alert_timestamps[ip]) >= _ALERTS_MAX_PER_HOUR:
+        raise HTTPException(429, "Too many alerts from this address: 5 per hour. Try again later.")
+    _alert_timestamps[ip].append(now_mono)
+    try:
+        return await alerts.create(from_c, to_c, body.amount, body.rate, body.webhook_url.strip())
+    except alerts.AlertError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@router.delete("/alerts/{alert_id}", summary="Cancel a rate alert", tags=["Alerts"], include_in_schema=alerts.enabled())
+async def delete_alert(alert_id: str):
+    _alerts_on()
+    if not alerts.delete(alert_id):
+        raise HTTPException(404, "No alert with that id. It may have been delivered already.")
+    return {"ok": True}
+
+
 @router.get("/quests", summary="Open rate verification bounties", tags=["Community"])
 async def list_quests():
     """
@@ -660,13 +802,13 @@ async def payment_route(
     ),
     recipient_accepts: str = Query(
         None,
-        description="Comma-separated list of what the server accepts: mpp, free_tier. Legacy 'x402' is treated as mpp."
+        description="Comma-separated list of what the server accepts: mpp, free_tier. Legacy 'x402' is treated as mpp. Default: free_tier, which is what Coinnect takes."
     ),
 ):
     """
     Given a payment context, return the optimal MPP (Machine Payment Protocol, mpp.dev) method
-    for an agent-to-API transaction. Coinnect /v1/quote accepts MPP with Tempo USDC (micropayments)
-    and optionally Stripe (premium card). Free tier remains for low-volume use.
+    for an agent-to-API transaction. Coinnect charges nothing today; its MPP support is switched off. The design uses Tempo USDC
+    micropayments and optionally Stripe (premium card).
     """
     if frequency not in ("one-off", "session", "streaming"):
         raise HTTPException(400, "frequency must be one-off, session, or streaming")

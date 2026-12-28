@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Recorded public DEX quotes: token contract addresses, pool ids and quote ids, not credentials"
+paths = ['''tests/fixtures/dex/.*\.json$''']

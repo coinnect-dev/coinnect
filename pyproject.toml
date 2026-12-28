@@ -12,12 +12,12 @@ dependencies = [
     "pydantic>=2.7.0",
     "python-dotenv>=1.0.0",
     "markdown>=3.6",
-    "mcp>=1.0.0",
+    "mcp>=1.2.0,<2",
 ]
 
 [project.scripts]
-coinnect-api = "coinnect.main:app"
-coinnect-mcp = "coinnect.mcp_server:main"
+coinnect-api = "coinnect.main:run"
+coinnect-mcp = "coinnect.mcp_server:run"
 coinnect-telegram = "coinnect.telegram_bot:main"
 
 [project.optional-dependencies]

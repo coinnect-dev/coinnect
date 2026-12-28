@@ -1,6 +1,6 @@
 {
   "name": "Coinnect",
-  "description": "Open money transfer routing engine. Finds the cheapest path to send money between any two currencies — fiat, crypto, and P2P — across 80+ adapters worldwide.",
+  "description": "Open money transfer routing engine. Finds the cheapest path to send money between any two currencies — fiat, crypto, and P2P — across crypto exchanges, P2P markets, central-bank reference rates and remittance services.",
   "url": "https://coinnect.bot",
   "version": "2026.11.02.1",
   "provider": {
@@ -14,8 +14,6 @@
     "remittances",
     "crypto",
     "forex",
-    "mpp",
-    "x402",
     "payments"
   ],
   "protocolVersion": "0.3",
@@ -178,11 +176,11 @@
     {
       "id": "coinnect_payment_route",
       "name": "Payment Route",
-      "description": "Pick the optimal MPP (Machine Payment Protocol, mpp.dev) method for an agent-to-API transaction. Coinnect /v1/quote accepts MPP with Tempo USDC (micropayments, $0.0001/req) and optionally Stripe (card, $1.00/req). Free tier remains for low-volume use.",
+      "description": "Pick a payment method for an agent-to-API transaction. Works for any API that takes MPP (Machine Payment Protocol, mpp.dev). Coinnect itself charges nothing, so for Coinnect the answer is the free tier.",
       "tags": ["payments", "mpp", "micropayments"],
       "examples": [
-        "What's the cheapest way to pay $0.0001 for a quote?",
-        "Best MPP method for streaming quote calls"
+        "What does a Coinnect quote cost me?",
+        "Best MPP method for an API that takes Tempo USDC"
       ],
       "inputModes": ["application/json"],
       "outputModes": ["application/json"],
@@ -204,28 +202,16 @@
         },
         "recipient_accepts": {
           "type": "array",
-          "description": "What the server accepts: mpp, free_tier. Legacy 'x402' is treated as mpp.",
+          "description": "What the server accepts: mpp, free_tier. Legacy 'x402' is treated as mpp. Default: free_tier, which is what Coinnect accepts.",
           "required": false
         }
       }
     }
   ],
   "payment": {
-    "protocol": "mpp",
-    "spec": "https://mpp.dev",
-    "endpoints": ["/v1/quote"],
-    "methods": [
-      {
-        "method": "tempo",
-        "currency": "USDC",
-        "chain_id": 42431,
-        "network_note": "Tempo Moderato testnet — mainnet (4217) when ready",
-        "price_usd": 0.0001
-      }
-    ],
-    "header": "Authorization: Payment <base64-credential>",
-    "challenge_header": "WWW-Authenticate: Payment ...",
-    "receipt_header": "Payment-Receipt: ..."
+    "status": "not_charging",
+    "endpoints": [],
+    "note": "Nothing is charged. Past the free quota /v1/quote answers HTTP 402 with a JSON body that says how to get a free key."
   },
   "a2a": {
     "endpoint": "https://coinnect.bot/a2a",

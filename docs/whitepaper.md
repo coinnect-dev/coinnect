@@ -35,7 +35,6 @@ This is the core problem Coinnect solves: **not the cost of moving money, but th
 |---------|-------|-------|---------|
 | Monito.com | Global fiat remittance | For-profit, affiliate commissions | No — paid per referral |
 | Yadio.io | LatAm P2P crypto rates | For-profit, price tracker | Partial — single-step only |
-| Wise | Direct fiat transfer | For-profit, also a provider | Partial — also a listed route |
 | Google "send money" | Surface-level | Commercial agreements | No |
 | Coinnect | Global, fiat + crypto + P2P | Open source, API-funded | **Yes** |
 
@@ -236,7 +235,7 @@ Full OpenAPI specification at `/docs`.
 | Anonymous (no key) | 20 | IP-based |
 | Personal (free key) | 1,000 | No signup required |
 | Pro / Bots | 5,000 | Free during beta; paid plans when demand grows |
-| x402 micropayment | Unlimited | $0.002/request, USDC on Base L2 |
+| x402 micropayment | Unlimited | Planned, not active: $0.002/request, USDC on Base L2 |
 | Self-hosted | Unlimited | Run your own instance |
 
 ### 3.6 Machine-readable by design
@@ -262,6 +261,8 @@ A password-protected admin panel at `/admin` provides search analytics, provider
 
 ## 4. x402 — Machine-to-Machine Payments for API Access
 
+> **Planned, not active.** Nothing is charged today. This section describes the design; prices are proposals.
+
 ### 4.1 The problem with free tiers
 
 Free API tiers have a structural flaw: they require account creation, email verification, abuse monitoring, and a support system. They punish honest users (rate limits, quotas) and reward abusers (throwaway accounts). For an AI agent operating autonomously, even generating an API key is friction.
@@ -281,7 +282,7 @@ Agent → GET /v1/quote?from=INR&to=GBP&amount=50000
 Server ← 200 OK + route data
 ```
 
-Each request costs **$0.002 USDC** (~0.2 cents). A typical AI agent session making 100 queries costs $0.20 — comparable to a fraction of a cent per search in electricity. On Base L2, each transaction costs less than $0.001 in gas.
+In this design (not active) each request would cost **$0.002 USDC** (~0.2 cents). A typical AI agent session making 100 queries would cost $0.20 — comparable to a fraction of a cent per search in electricity. On Base L2, each transaction costs less than $0.001 in gas.
 
 ### 4.3 Why Base L2?
 
@@ -299,14 +300,14 @@ Our receiving address (`0xf0813041b9b017a88f28B8600E73a695E2B02e0A`) is an EVM a
 | Browser (anonymous) | IP-based | Free | 20/day |
 | Personal key | POST /v1/keys | Free | 1,000/day |
 | Pro / Bot key | POST /v1/keys | Free (beta) | 5,000/day |
-| x402 (micropayment) | Auto-pay $0.002/req | $0.002/req | Unlimited |
+| x402 (planned, not active) | Auto-pay $0.002/req | $0.002/req | Unlimited |
 | Self-hosted | Clone + run | Free | Unlimited |
 
-x402 is designed for fully autonomous AI agents that operate without human oversight. They pay as they go, wallets permitting, with no account management required.
+x402 is designed for fully autonomous AI agents that operate without human oversight. They would pay as they go, wallets permitting, with no account management required.
 
 ### 4.5 Current status
 
-x402 is **live** on Coinnect. The [x402-python](https://github.com/coinbase/x402) middleware (FastAPI-compatible) is deployed on the `/v1/quote` route, accepting USDC on Base L2 at **$0.002 per request**. Any agent that sends a valid x402 payment header bypasses all rate limits — no key required.
+x402 payment is **not active**. Nothing is charged today: past the free quota, `/v1/quote` answers `402` with a machine-readable explanation and how to get a free key. The flow above describes the design.
 
 The [Coinbase x402 SDK](https://github.com/coinbase/x402) is MIT-licensed and maintained by Coinbase. It handles payment verification, replay prevention, and automatic response unlocking.
 
@@ -324,7 +325,7 @@ Coinnect solves this structurally. The routing engine has no preference for any 
 
 Coinnect is **free and open for everyone — humans and bots alike**. Revenue comes from three sources, in order of priority:
 
-1. **x402 micropayments** — autonomous AI agents pay $0.002 USDC per query. As agent-to-agent commerce grows, this becomes the primary revenue stream. No accounts, no billing — just HTTP payments.
+1. **x402 micropayments** (planned, not active) — autonomous AI agents would pay about $0.002 USDC per query. As agent-to-agent commerce grows, this becomes the primary revenue stream. No accounts, no billing — just HTTP payments.
 2. **Commercial API tiers** — high-volume integrations (fintech apps, comparison platforms) pay for dedicated throughput and SLA guarantees.
 3. **Voluntary donations** — users who save money on transfers can support the project. Not the primary model, but a signal of value.
 
@@ -434,11 +435,11 @@ Coinnect does not collect personal information. Quote requests include only curr
 
 | Phase | Focus |
 |-------|-------|
-| Now | 21 CCXT exchanges, 21 remittance providers, 9 central banks, x402 live, quests, MCP, Telegram bot, 50+ SEO pages, Hugging Face dataset |
+| Now | 21 CCXT exchanges, 21 remittance providers, 9 central banks, quests, MCP, Telegram bot, 50+ SEO pages, Hugging Face dataset |
 | Next | More live-rate providers, community verification at scale, delivery method filters |
 | Later | MTP ([mtp.bot](https://mtp.bot)), Stellar anchors, SDKs |
 
-This is a beta. Priorities shift based on user feedback. See [`ROADMAP.md`](./ROADMAP.md) for details.
+This is a beta. Priorities shift based on user feedback. See [`ROADMAP.md`](https://github.com/coinnect-dev/coinnect/blob/main/docs/ROADMAP.md) for details.
 
 ---
 

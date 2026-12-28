@@ -74,4 +74,5 @@ I18N['ur']={
   step_narrative_send:'بھیجیں',step_narrative_then:'پھر دیں',step_narrative_finally:'آخر میں، بھیجیں',
   step_narrative_receive:'وصول کرتا ہے',step_narrative_in:'میں',step_by_step:'قدم بہ قدم',
   key_error_rate:'آپ کے کنکشن سے بہت زیادہ کلیدیں بنائی گئی ہیں۔ ایک گھنٹے بعد دوبارہ کوشش کریں۔',key_error_net:'سرور تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔',
+  nav_about:"ہمارے بارے میں",back_app:"← ایپ پر واپس",cta_quote:"لائیو کوٹ آزمائیں",cta_x402:"x402 سے ہر کال پر ادائیگی کریں",page_en_only:"یہ صفحہ انگریزی میں ہے۔ مینو اور بٹن آپ کی منتخب زبان میں نظر آئیں گے۔",
 };

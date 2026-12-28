@@ -21,6 +21,14 @@ Coinnect is a mission-driven, open-source project. Contributions are welcome and
 2. Create a branch: `git checkout -b feature/exchange-yellowcard`
 3. Submit a pull request with a clear description
 
+## Every source needs a role
+
+A source is either a **venue** (a place a person can actually exchange money: exchange, P2P market, transfer app, DEX) or a **reference** (a published rate: central bank, price index). Only venues become steps of a route; references feed only the market comparison. Classify any new adapter in `src/coinnect/routing/roles.py`; `tests/test_roles.py` fails while a source has no role. DEX legs also need the chain table in `src/coinnect/routing/chains.py` (what each venue can send or take on which chain, from its own docs).
+
+## Languages
+
+The site speaks 17 languages. English and Spanish live in `static/site.js`; the others are `static/i18n/site/<code>.js`, made with `scripts/translate_site_locales.py` (machine translation, marked for native review). Add a string to the English and Spanish blocks, run the script with `--only-missing`, and `python3 scripts/predeploy_check.py --offline` must pass.
+
 ## Exchange inclusion criteria
 
 To add an exchange, it must:

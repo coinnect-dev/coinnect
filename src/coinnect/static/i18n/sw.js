@@ -74,4 +74,5 @@ I18N['sw']={
   step_narrative_send:'Tuma',step_narrative_then:'Kisha toa',step_narrative_finally:'Hatimaye, tuma',
   step_narrative_receive:'anapokea',step_narrative_in:'kwa',step_by_step:'Hatua kwa hatua',
   key_error_rate:'Funguo nyingi mno zimeundwa kutoka kwenye muunganisho wako. Jaribu tena baada ya saa moja.',key_error_net:'Imeshindikana kufikia seva. Angalia muunganisho wako kisha ujaribu tena.',
+  nav_about:"Kuhusu",back_app:"← Rudi kwenye programu",cta_quote:"Jaribu bei ya moja kwa moja",cta_x402:"Lipa kwa kila ombi kwa x402",page_en_only:"Ukurasa huu uko kwa Kiingereza. Menyu na vitufe hufuata lugha unayochagua.",
 };

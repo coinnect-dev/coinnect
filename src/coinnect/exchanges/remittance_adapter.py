@@ -1,18 +1,25 @@
 """
-Alternative remittance providers — static fee estimates.
+Alternative remittance providers — fees from World Bank RPW, static fallback.
 
-These providers don't offer public rate APIs, so fees are researched from their
-published pricing pages and updated manually. Exchange rates use open.er-api.com.
+These providers don't offer public rate APIs. Where the World Bank's Remittance
+Prices Worldwide (RPW) dataset covers a (from, to, provider) corridor, the fee is
+the median "total cost %" of the quotes RPW collected for sending ~US$200 in the
+latest published quarter (see scripts/ingest_rpw.py and src/coinnect/data/rpw_*.csv).
+That is a published survey, NOT a live quote, and the instructions say so with the
+period ("World Bank RPW, Q1 2025"). Corridors RPW does not cover keep the
+hand-researched static fee and are labeled "~est.".
 
-All edges produced here are labeled with "~est." in instructions to signal that
-the fee is an approximation, not a live quote. Users should verify on provider's
-site before transacting.
+Exchange rates use open.er-api.com. Users should verify on the provider's site
+before transacting.
 
-Sources: each provider's published pricing page, verified 2025-Q4 / 2026-Q1.
+Static estimates: each provider's published pricing page, verified 2025-Q4 / 2026-Q1.
 """
 
 import asyncio
+import csv
 import logging
+from pathlib import Path
+
 import httpx
 from coinnect.routing.engine import Edge
 
@@ -657,13 +664,77 @@ async def _fetch_rates(base: str, client: httpx.AsyncClient) -> dict[str, float]
     return {}
 
 
+RPW_DIR = Path(__file__).resolve().parent.parent / "data"
+
+
+def _norm(name: str) -> str:
+    return "".join(ch for ch in name.lower() if ch.isalnum())
+
+
+def load_rpw(directory: Path = RPW_DIR) -> tuple[str, dict[tuple[str, str, str], dict]]:
+    """Latest RPW extract -> (label like "Q1 2025", {(from, to, provider): row}).
+
+    Only firms that match a provider in ALL_STATIC_PROVIDERS are kept (Wise has its
+    own live adapter; banks and unknown firms are not Coinnect providers).
+    Returns ("", {}) when no extract is present.
+    """
+    files = sorted(Path(directory).glob("rpw_*.csv"))
+    if not files:
+        return "", {}
+    period = files[-1].stem[len("rpw_"):].upper()  # rpw_2025_1q -> 2025_1Q
+    providers = {_norm(name): name for name, _ in ALL_STATIC_PROVIDERS}
+    data: dict[tuple[str, str, str], dict] = {}
+    with open(files[-1], newline="") as f:
+        for r in csv.DictReader(f):
+            prov = providers.get(_norm(r["firm"]))
+            if not prov:
+                continue
+            data[(r["from_ccy"], r["to_ccy"], prov)] = {
+                "fee": max(float(r["cost_pct"]), 0.0),
+                "n": int(r["n"]),
+                "minutes": int(r["minutes"]),
+                "lo": max(float(r["min_pct"]), 0.0),
+                "hi": float(r["max_pct"]),
+            }
+    year, _, quarter = period.partition("_")  # "2025_1Q" -> Q1 2025
+    label = f"Q{quarter[:-1]} {year}" if quarter.endswith("Q") else period
+    return label, data
+
+
+def _rpw_note(provider: str, src: str, hit: dict) -> str:
+    return (f"{provider} — {src}: median {hit['fee']:.2f}% total cost to send ~US$200 "
+            f"(range {hit['lo']:.2f}-{hit['hi']:.2f}% across {hit['n']} quotes by payment method); "
+            f"survey data, not a live quote")
+
+
+def build_corridors(rpw_dir: Path = RPW_DIR) -> list[tuple]:
+    """(provider, from, to, fee_pct, minutes, instructions) for every corridor.
+
+    RPW-backed where the survey covers the corridor; static estimate otherwise.
+    """
+    label, rpw = load_rpw(rpw_dir)
+    src = f"World Bank RPW, {label}"
+    out: list[tuple] = []
+    seen: set[tuple[str, str, str]] = set()
+    for provider, corridors in ALL_STATIC_PROVIDERS:
+        for from_, to_, fee, minutes, note in corridors:
+            key = (from_, to_, provider)
+            seen.add(key)
+            hit = rpw.get(key)
+            if hit:
+                out.append((provider, from_, to_, hit["fee"], hit["minutes"], _rpw_note(provider, src, hit)))
+            else:
+                out.append((provider, from_, to_, fee, minutes,
+                            f"{note} (~est. {fee}% total cost; static estimate, not in World Bank RPW)"))
+    for (from_, to_, provider), hit in sorted(rpw.items()):
+        if (from_, to_, provider) not in seen:
+            out.append((provider, from_, to_, hit["fee"], hit["minutes"], _rpw_note(provider, src, hit)))
+    return out
+
+
 async def get_remittance_edges() -> list[Edge]:
     """Return edges for all static remittance providers."""
-    all_corridors = [
-        (provider, from_, to_, fee, minutes, note)
-        for provider, corridors in ALL_STATIC_PROVIDERS
-        for from_, to_, fee, minutes, note in corridors
-    ]
+    all_corridors = build_corridors()
 
     bases_needed = {from_ for _, from_, _, _, _, _ in all_corridors}
 
@@ -697,7 +768,7 @@ async def get_remittance_edges() -> list[Edge]:
             via=provider,
             fee_pct=fee,
             estimated_minutes=minutes,
-            instructions=f"{note} (~est. {fee}% total cost)",
+            instructions=note,
             exchange_rate=rate,
             min_amount=min_amt,
             max_amount=max_amt,

@@ -139,6 +139,21 @@ def test_forwarded_chain_uses_last_hop_not_client_supplied_first():
     assert client_ip(_request(x_forwarded_for="1.1.1.1, 203.0.113.7")) == "203.0.113.7"
 
 
+def test_public_peer_cannot_forge_forwarded_for():
+    from coinnect.net import client_ip
+
+    forged = _request(peer="9.9.9.9", x_forwarded_for="1.2.3.4", cf_connecting_ip="8.8.8.8")
+    assert client_ip(forged) == "9.9.9.9"
+
+
+def test_private_and_tailnet_peers_keep_forwarded_for():
+    from coinnect.net import client_ip
+
+    assert client_ip(_request(peer="10.0.0.5", x_forwarded_for="203.0.113.7")) == "203.0.113.7"
+    assert client_ip(_request(peer="100.64.0.4", x_forwarded_for="203.0.113.7")) == "203.0.113.7"
+    assert client_ip(_request(peer="127.0.0.1", x_forwarded_for="203.0.113.7")) == "203.0.113.7"
+
+
 def test_client_ip_falls_back_to_socket_peer():
     from coinnect.net import client_ip
 

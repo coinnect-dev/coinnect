@@ -3,7 +3,6 @@ Coinnect MCP Server — exposes routing tools to AI agents.
 
 Run standalone:
     python -m coinnect.mcp_server          # stdio transport (Claude Desktop / Claude Code)
-    python -m coinnect.mcp_server --http   # HTTP/SSE on port 8101
 
 Tools:
     coinnect_quote          — ranked routes between two currencies
@@ -13,6 +12,7 @@ Tools:
 """
 
 import asyncio
+import contextvars
 import json
 import sys
 import os
@@ -29,11 +29,38 @@ API_BASE = os.environ.get("COINNECT_API", "http://localhost:8100").rstrip("/")
 
 app = Server("coinnect")
 
+# Headers of the remote caller (set by coinnect.mcp_http) so the tool's call to /v1 is
+# rate-limited per caller, not as one shared loopback client. Empty for stdio.
+CALLER_HEADERS: contextvars.ContextVar[dict] = contextvars.ContextVar("coinnect_mcp_caller_headers", default={})
+
+
+# When set (hosted /mcp), tool calls reach /v1 in-process through this ASGI app instead of a
+# socket: the API binds to the tailnet address, so http://localhost:8100 is not reachable.
+CALLER_APP: contextvars.ContextVar = contextvars.ContextVar("coinnect_mcp_caller_app", default=None)
+
+
+def _http(timeout: float) -> httpx.AsyncClient:
+    app_ = CALLER_APP.get()
+    if app_ is None:
+        return httpx.AsyncClient(timeout=timeout, headers=CALLER_HEADERS.get())
+    return httpx.AsyncClient(timeout=timeout, headers=CALLER_HEADERS.get(), transport=httpx.ASGITransport(app=app_))
+
+
+def _base() -> str:
+    return "http://coinnect.internal" if CALLER_APP.get() is not None else API_BASE
+
+
+def _decorator(name: str):
+    """The SDK decorator, or a no-op where this mcp version moved handlers into the
+    constructor (mcp 2.x). The decorated functions stay callable either way, which is
+    what the hosted /mcp endpoint (coinnect.mcp_http) uses."""
+    return getattr(app, name, lambda: (lambda f: f))
+
 
 # ── Tool definitions ────────────────────────────────────────────────────────
 
 
-@app.list_tools()
+@_decorator("list_tools")()
 async def list_tools() -> list[Tool]:
     return [
         Tool(
@@ -149,8 +176,8 @@ async def list_tools() -> list[Tool]:
             description=(
                 "Given a payment context (amount, frequency, available methods), return the optimal "
                 "MPP (Machine Payment Protocol, mpp.dev) method for an agent-to-API transaction. "
-                "Coinnect /v1/quote accepts MPP with Tempo (USDC, micropayments) and optionally Stripe "
-                "(card, premium). Use this before making paid API calls to pick the cheapest rail."
+                "Works for any API that takes MPP. Coinnect itself charges nothing today: its MPP support "
+                "is switched off and past the free quota it answers 402 with how to get a free key."
             ),
             inputSchema={
                 "type": "object",
@@ -172,7 +199,7 @@ async def list_tools() -> list[Tool]:
                     "recipient_accepts": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "What the server accepts. Options: mpp, free_tier. Legacy 'x402' is treated as mpp. Default: [mpp, free_tier]."
+                        "description": "What the server accepts. Options: mpp, free_tier. Legacy 'x402' is treated as mpp. Default: [free_tier], which is what Coinnect takes."
                     }
                 },
                 "required": ["amount_usd", "frequency"]
@@ -184,7 +211,7 @@ async def list_tools() -> list[Tool]:
 # ── Tool handlers ───────────────────────────────────────────────────────────
 
 
-@app.call_tool()
+@_decorator("call_tool")()
 async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
     if name == "coinnect_quote":
         return await _handle_quote(arguments)
@@ -211,8 +238,8 @@ async def _handle_quote(args: dict) -> list[TextContent]:
         return [TextContent(type="text", text="Error: from_currency, to_currency, and amount > 0 are required.")]
 
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            r = await client.get(f"{API_BASE}/v1/quote", params={"from": from_c, "to": to_c, "amount": amount})
+        async with _http(30) as client:
+            r = await client.get(f"{_base()}/v1/quote", params={"from": from_c, "to": to_c, "amount": amount})
 
         if r.status_code == 404:
             data = r.json()
@@ -259,8 +286,8 @@ async def _handle_quote(args: dict) -> list[TextContent]:
 
 async def _handle_corridors() -> list[TextContent]:
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            r = await client.get(f"{API_BASE}/v1/corridors")
+        async with _http(10) as client:
+            r = await client.get(f"{_base()}/v1/corridors")
 
         if r.status_code != 200:
             return [TextContent(type="text", text=f"API error {r.status_code}")]
@@ -302,8 +329,8 @@ async def _handle_verify(args: dict) -> list[TextContent]:
         if fee_pct is not None:
             payload["fee_pct"] = float(fee_pct)
 
-        async with httpx.AsyncClient(timeout=15) as client:
-            r = await client.post(f"{API_BASE}/v1/verify", json=payload)
+        async with _http(15) as client:
+            r = await client.post(f"{_base()}/v1/verify", json=payload)
 
         if r.status_code != 200:
             return [TextContent(type="text", text=f"API error {r.status_code}: {r.text[:200]}")]
@@ -324,8 +351,8 @@ async def _handle_verify(args: dict) -> list[TextContent]:
 
 async def _handle_quests() -> list[TextContent]:
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            r = await client.get(f"{API_BASE}/v1/quests")
+        async with _http(10) as client:
+            r = await client.get(f"{_base()}/v1/quests")
 
         if r.status_code != 200:
             return [TextContent(type="text", text=f"API error {r.status_code}")]
@@ -434,17 +461,17 @@ def _explain_route(args: dict) -> str:
 def _compute_payment_route(args: dict) -> dict:
     """Core routing logic for MPP payment method selection.
 
-    Coinnect /v1/quote speaks MPP (Machine Payment Protocol, mpp.dev). The
-    server-side rails currently enabled are Tempo (USDC) and, when configured,
-    Stripe (card). This tool tells an agent which method to use given its
-    available payment instruments, the request amount, and the call frequency.
+    Generic: it picks a method for an API that takes MPP (Machine Payment Protocol,
+    mpp.dev), from what the agent can pay with, the amount and the call frequency.
+    Coinnect itself charges nothing today, so without ``recipient_accepts`` the
+    answer is the free tier.
     """
     amount = float(args.get("amount_usd", 0))
     frequency = str(args.get("frequency", "one-off"))
     available = args.get("available_methods") or [
         "usdc_tempo", "fiat_card", "free_tier"
     ]
-    recipient = args.get("recipient_accepts") or ["mpp", "free_tier"]
+    recipient = args.get("recipient_accepts") or ["free_tier"]   # what Coinnect itself takes today
 
     available = [m.lower() for m in available]
     recipient = [r.lower() for r in recipient]
@@ -506,7 +533,7 @@ def _compute_payment_route(args: dict) -> dict:
 
     if not accepts_mpp and accepts_free:
         recommended = free_option
-        notes.append("Recipient does not accept paid MPP for this resource; serving via free tier.")
+        notes.append("The recipient charges nothing for this (Coinnect today): use the free tier.")
         return {"recommended": recommended, "alternatives": [], "analysis": " ".join(notes)}
 
     tempo_viable = accepts_mpp and has_usdc_tempo
@@ -569,5 +596,10 @@ async def main():
         await app.run(read_stream, write_stream, app.create_initialization_options())
 
 
-if __name__ == "__main__":
+def run() -> None:
+    """Console script `coinnect-mcp` (main is a coroutine, a script needs a plain function)."""
     asyncio.run(main())
+
+
+if __name__ == "__main__":
+    run()

@@ -1,7 +1,7 @@
 """
 Rate history — SQLite store for corridor snapshots.
 
-Captured every 3 minutes by the background task.
+Captured every 5 minutes by the background task.
 Used for sparkline charts and trend analysis.
 """
 
@@ -72,6 +72,19 @@ def init_db() -> None:
     logger.info(f"History DB ready at {DB_PATH}")
 
 
+# Series discontinuity: until this date snapshots recorded the raw quote, so
+# best_via / best_cost_pct could name a reference source (e.g. Banxico at 0%)
+# that users are never offered. From it on they record the public routes.
+SERIES_NOTE = {
+    "public_routes_since": "2026-12-02",
+    "note": (
+        "Snapshots before public_routes_since may list a reference source "
+        "(e.g. Banxico) as best_via at ~0% cost; later ones record only routes "
+        "users are offered. Expect a step in best_cost_pct at that date."
+    ),
+}
+
+
 def _connect() -> sqlite3.Connection:
     conn = sqlite3.connect(str(DB_PATH), timeout=10)
     conn.row_factory = sqlite3.Row
@@ -80,11 +93,36 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+def _signature(routes_list: list[dict]) -> tuple:
+    """they_receive per rank (2 decimals), in rank order: what a user sees change."""
+    return tuple(round(float(r.get("they_receive") or 0.0), 2) for r in routes_list)
+
+
 def _write_snapshot(from_currency: str, to_currency: str, amount: float, routes: list) -> None:
     best = routes[0]
     via = "+".join(dict.fromkeys(s.via for s in best.steps))
+    routes_list = [{
+        "rank": r.rank,
+        "label": r.label,
+        "total_cost_pct": r.total_cost_pct,
+        "total_time_minutes": r.total_time_minutes,
+        "they_receive": r.they_receive,
+        "via": "+".join(dict.fromkeys(s.via for s in r.steps)),
+    } for r in routes[:5]]
     conn = _connect()
     try:
+        last = conn.execute(
+            "SELECT routes_json FROM rate_snapshots "
+            "WHERE from_currency=? AND to_currency=? AND amount=? "
+            "ORDER BY id DESC LIMIT 1",
+            (from_currency, to_currency, amount),
+        ).fetchone()
+        if last is not None:
+            try:
+                if _signature(json.loads(last["routes_json"])) == _signature(routes_list):
+                    return  # nothing changed since the previous snapshot: skip the INSERT
+            except (TypeError, ValueError):
+                pass  # unreadable previous row: write the new one
         conn.execute("""
             INSERT INTO rate_snapshots
                 (captured_at, from_currency, to_currency, amount,
@@ -99,14 +137,7 @@ def _write_snapshot(from_currency: str, to_currency: str, amount: float, routes:
             best.total_time_minutes,
             best.they_receive,
             via,
-            json.dumps([{
-                "rank": r.rank,
-                "label": r.label,
-                "total_cost_pct": r.total_cost_pct,
-                "total_time_minutes": r.total_time_minutes,
-                "they_receive": r.they_receive,
-                "via": "+".join(dict.fromkeys(s.via for s in r.steps)),
-            } for r in routes[:5]])
+            json.dumps(routes_list),
         ))
         conn.commit()
     finally:

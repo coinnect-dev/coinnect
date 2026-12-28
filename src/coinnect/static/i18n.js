@@ -1,4 +1,4 @@
-// Coinnect i18n — 15 languages
+// Coinnect i18n — 17 languages (en built in, 16 on demand)
 const LANGS={
   en:{name:'English',dir:'ltr',flag:'🇺🇸'},
   es:{name:'Español',dir:'ltr',flag:'🇲🇽'},
@@ -54,13 +54,13 @@ en:{
   sponsor_gh:'❤️ Sponsor on GitHub',buy_coffee:'☕ Buy me a coffee',read_wp:'📄 Read the whitepaper',
   view_gh:'View on GitHub →',
   open_source:'Open protocol · MIT license · Mission-driven · Mapping the money rails of the internet',
-  footer_rates:'Rates refresh every 3 min',footer_nofunds:'Coinnect never holds your funds',
+  footer_rates:'Rates refresh every 5 min',footer_nofunds:'Coinnect never holds your funds',
   footer_notrack:'Disable tracking',footer_disclaimer:'Disclaimer',cookie_understood:'Understood',
   cookie_text:'We use Google Analytics to understand how people use Coinnect. No personal data is sold.',
   cookie_decline:'Decline analytics',cookie_accept:'Accept',
   disc_title:'Disclaimer & Terms of Use',
   disc_rate_h:'Rate accuracy',
-  disc_rate:'Exchange rates and fees shown on Coinnect are sourced from provider APIs and published pricing pages. Rates update approximately every 3 minutes for live sources. For providers without a public API, fees are based on published pricing and marked with "~est." — these are estimates and may not reflect the exact rate you will receive.',
+  disc_rate:'Exchange rates and fees shown on Coinnect are sourced from provider APIs and published pricing pages. Rates update approximately every 5 minutes for live sources. For remittance providers without a public API, fees come from the World Bank Remittance Prices Worldwide survey (latest quarter shown on each route, e.g. Q3 2025; survey data, not live quotes) or, where the survey has no data, from published pricing marked with "~est." — these are estimates and may not reflect the exact rate you will receive.',
   disc_liability_h:'No liability',
   disc_liability:'Coinnect is an information service only. We do not execute transfers, hold funds, or act as a financial intermediary. We make no warranty, express or implied, about the accuracy, completeness, or timeliness of the rates displayed. Any financial decision made based on information shown on this site is at your sole risk. Coinnect and its operators accept no responsibility or liability for any loss or damage arising from reliance on this information.',
   disc_verify_h:'Always verify',
@@ -84,7 +84,7 @@ en:{
   miguel_ps:'P.S. — I\'d also love to get involved in a forestry project. I genuinely love nature. If you have a piece of land you\'d like to replant, reach out — let\'s think of a plan to get the resources together. 🌱',
   step_convert:'Convert {from} to {to} via {via}',step_you_give:'You give: {amount} {currency}',step_you_get:'You get: ≈{amount} {currency}',step_fee:'Fee: {fee}%',step_time:'Time: ≈{time}',
   ds_title:'30+ data sources',ds_sub:'Every search checks all sources. No affiliate fees, no hidden markup.',
-  badge_live:'LIVE RATE',badge_live_desc:'Exchange API, refreshed ~3 min',
+  badge_live:'LIVE RATE',badge_live_desc:'Exchange API, refreshed ~5 min',
   badge_official:'OFFICIAL',badge_official_desc:'Central bank / country rate',
   badge_reference:'REFERENCE',badge_reference_desc:'Market data aggregator',
   badge_estimated:'ESTIMATED',badge_estimated_desc:'Published fee tables',
@@ -98,6 +98,7 @@ en:{
   step_narrative_send:'Send',step_narrative_then:'Then give',step_narrative_finally:'Finally, send',
   step_narrative_receive:'receive',step_narrative_in:'in',step_by_step:'Step by step',
   key_error_rate:'Too many keys created from your connection. Try again in an hour.',key_error_net:"Couldn't reach the server. Check your connection and try again.",
+  nav_about:"About",back_app:"← Back to app",cta_quote:"Try a live quote",cta_x402:"Pay per call with x402",page_en_only:"This page is in English. The menu and buttons follow the language you pick.",
 }
 };
 const TAGLINES={
@@ -171,7 +172,7 @@ function initTaglineRotator(){
 
 // ── Core i18n functions ────────────────────────────────────────────────────
 let _lang='en';
-const _I18N_V='2026.11.02.1';
+const _I18N_V='2026.11.23.1';
 
 function t(key){return(I18N[_lang]||I18N.en)[key]||I18N.en[key]||key;}
 
@@ -293,7 +294,7 @@ const ES_COUNTRY_FLAG={
 // Detected country code (set by geo lookup)
 let _country='';
 
-function initLang(){
+function initLang(opts){
   // Priority: localStorage → navigator.language → geo lookup → 'en'
   const saved=localStorage.getItem('coinnect_lang');
   if(saved&&LANGS[saved]){
@@ -310,7 +311,8 @@ function initLang(){
   // The page may already have rendered in English by the time this arrives.
   if(_lang!=='en')_loadLang(_lang,_refreshLangUI);
   // Async geo-detection (runs after page loads, updates if no saved pref)
-  _geoDetectLang();
+  // Pages without the country-based flag/auto-language (about, whitepaper) pass {geo:false}: no third-party lookup.
+  if(!opts||opts.geo!==false)_geoDetectLang();
 }
 
 function _geoDetectLang(){

@@ -32,7 +32,7 @@ I18N['hi']={
   sponsor_gh:'❤️ GitHub पर प्रायोजित करें',buy_coffee:'☕ चाय पिलाएं',read_wp:'📄 श्वेत पत्र पढ़ें',
   view_gh:'GitHub पर देखें →',
   open_source:'खुला प्रोटोकॉल · MIT लाइसेंस · इंटरनेट पर पैसे के रास्तों का मानचित्रण',
-  footer_rates:'दरें हर 3 मिनट में अपडेट होती हैं',footer_nofunds:'Coinnect कभी आपके फंड नहीं रखता',
+  footer_rates:'दरें हर 5 मिनट में अपडेट होती हैं',footer_nofunds:'Coinnect कभी आपके फंड नहीं रखता',
   footer_notrack:'ट्रैकिंग बंद करें',footer_disclaimer:'अस्वीकरण',cookie_understood:'समझ गया',
   cookie_text:'हम Coinnect का उपयोग कैसे किया जाता है यह समझने के लिए Google Analytics का उपयोग करते हैं। कोई व्यक्तिगत डेटा नहीं बेचा जाता।',
   cookie_decline:'विश्लेषण अस्वीकार करें',cookie_accept:'स्वीकार करें',
@@ -60,7 +60,7 @@ I18N['hi']={
   miguel_ps:'P.S. — मैं वनीकरण के किसी प्रोजेक्ट में भी शामिल होना चाहूँगा। मुझे सच में प्रकृति से बहुत प्यार है। अगर आपके पास कोई ज़मीन है जिसे आप दोबारा हरा-भरा करना चाहते हैं, तो संपर्क करें। 🌱',
   step_convert:'{from} को {to} में बदलें {via} के ज़रिए',step_you_give:'आप भेजते हैं: {amount} {currency}',step_you_get:'आपको मिलेगा: ≈{amount} {currency}',step_fee:'शुल्क: {fee}%',step_time:'समय: ≈{time}',
   ds_title:'30+ डेटा स्रोत',ds_sub:'हर खोज सभी स्रोतों की जाँच करती है। कोई एफिलिएट कमीशन नहीं, कोई छिपा मार्जिन नहीं।',
-  badge_live:'लाइव रेट',badge_live_desc:'एक्सचेंज API, ~3 मिनट में अपडेट',
+  badge_live:'लाइव रेट',badge_live_desc:'एक्सचेंज API, ~5 मिनट में अपडेट',
   badge_official:'आधिकारिक',badge_official_desc:'केंद्रीय बैंक / देश की दर',
   badge_reference:'संदर्भ',badge_reference_desc:'बाज़ार डेटा एग्रीगेटर',
   badge_estimated:'अनुमानित',badge_estimated_desc:'प्रकाशित शुल्क तालिकाएँ',
@@ -74,4 +74,5 @@ I18N['hi']={
   step_narrative_send:'भेजें',step_narrative_then:'फिर दें',step_narrative_finally:'अंत में, भेजें',
   step_narrative_receive:'प्राप्त करता है',step_narrative_in:'में',step_by_step:'चरण दर चरण',
   key_error_rate:'आपके कनेक्शन से बहुत अधिक कुंजियाँ बनाई गई हैं। एक घंटे बाद पुनः प्रयास करें।',key_error_net:'सर्वर से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें और पुनः प्रयास करें।',
+  nav_about:"हमारे बारे में",back_app:"← ऐप पर वापस",cta_quote:"लाइव कोट आज़माएँ",cta_x402:"x402 से प्रति कॉल भुगतान करें",page_en_only:"यह पेज अंग्रेज़ी में है। मेनू और बटन आपकी चुनी भाषा में दिखते हैं।",
 };

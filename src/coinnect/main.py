@@ -6,6 +6,7 @@ import asyncio
 import ctypes
 import gc
 import html
+import json
 import logging
 import multiprocessing
 import threading
@@ -13,6 +14,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from coinnect import REFRESH_INTERVAL_S
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -23,10 +25,13 @@ from coinnect.api.admin_routes import admin_router, suggest_router
 from coinnect.db.history import init_db, record_snapshot, compact_history, TRACKED_CORRIDORS
 from coinnect.db.keys import init_keys_db
 from coinnect.db.analytics import init_analytics_db
+from coinnect.db import visits
+from coinnect.net import client_ip
 from coinnect.seo_pages import (
-    render_corridor_page, render_country_page, generate_sitemap_xml,
+    render_corridor_page, render_country_page, render_niche_page, generate_sitemap_xml,
     generate_exchange_page, generate_exchanges_directory, resolve_country_corridor,
-    TOP_CORRIDORS, COUNTRY_DATA, CURRENCY_NAMES, _cache_get, _cache_set,
+    render_report_page, render_alerts_page, parse_amount, format_amount,
+    TOP_CORRIDORS, COUNTRY_CODES, COUNTRY_DATA, CURRENCY_NAMES, _cache_get, _cache_set,
 )
 
 logger = logging.getLogger(__name__)
@@ -94,8 +99,8 @@ async def _refresh_once(force: bool = False) -> int:
     from coinnect.exchanges.direct_api_adapter import (
         get_bitso_edges, get_buda_edges, get_coingecko_edges,
         get_frankfurter_edges, get_currencyapi_edges,
-        get_flutterwave_edges,
-        get_bluelytics_edges, get_criptoya_edges,
+        get_bluelytics_edges, get_criptoya_edges, get_criptoya_pairs_edges,
+        get_ambito_edges, get_tgju_edges,
         get_bcb_edges, get_banxico_edges, get_trm_edges,
         get_yadio_edges, get_valr_edges, get_coindcx_edges,
         get_wazirx_edges, get_satoshitango_edges, get_floatrates_edges,
@@ -103,107 +108,170 @@ async def _refresh_once(force: bool = False) -> int:
         get_tcmb_edges, get_nrb_edges, get_nbp_edges, get_cnb_edges,
         get_nbu_edges, get_nbg_edges, get_boi_edges, get_bnr_edges,
         # get_cbr_edges removed — sanctioned country
-        get_uphold_edges, get_ofx_edges,
+        # cryptocompare and the four website calculators retired 2026-12-24: reasons in source_health.PAUSED
+        get_uphold_edges,
         get_coinbase_edges, get_gemini_edges, get_bithumb_edges,
         get_bitflyer_edges, get_independentreserve_edges,
-        get_cryptocompare_edges,
+        get_banguat_edges, get_bcrp_edges,
+        get_coinpaprika_edges, get_coinlore_edges,
     )
-    from coinnect.exchanges.calculator_adapter import get_calculator_edges
-    from coinnect.routing.engine import build_public_quote, build_quote
+    from coinnect.exchanges.new_sources import (
+        get_frankfurter_central_bank_edges, get_mercado_bitcoin_edges, get_bank_of_canada_edges,
+        get_criptoya_regional_edges, get_foxbit_edges, get_coinsph_edges, get_bitso_extra_edges,
+        get_okx_p2p_edges,
+    )
+    from coinnect.exchanges.dex_adapter import get_dex_edges
+    from coinnect.routing.engine import build_raw_and_public_quote
+
+    from coinnect import source_health
+    from coinnect.exchanges import ccxt_adapter, dex_adapter as dex, direct_api_adapter as da
+    from coinnect.exchanges import new_sources as ns
+
+    cycle = source_health.Cycle()
+    w = cycle.watch
+
+    def new(name, call, key, ttl):
+        return w(name, call, ns._cache[key], ttl, flag=("COINNECT_NEW_SOURCES", ns.enabled()))
 
     (
         crypto_edges, wise_edges, trad_edges, yc_edges, remit_edges,
         bitso_edges, buda_edges, cg_edges,
-        frank_edges, curapi_edges, fw_edges,
-        bluelytics_edges, criptoya_edges,
+        frank_edges, curapi_edges,         bluelytics_edges, criptoya_edges, criptoya_pairs_edges,
+        ambito_edges, tgju_edges,
         bcb_edges, banxico_edges, trm_edges,
         yadio_edges, valr_edges, coindcx_edges,
         wazirx_edges, satoshitango_edges, floatrates_edges,
         binance_p2p_edges,
         tcmb_edges, nrb_edges, nbp_edges, cnb_edges,
         nbu_edges, nbg_edges, boi_edges, bnr_edges,
-        uphold_edges, ofx_edges,
+        uphold_edges,
         coinbase_edges, gemini_edges, bithumb_edges,
         bitflyer_edges, independentreserve_edges,
-        cryptocompare_edges,
-        calc_edges,
+        banguat_edges, bcrp_edges,
+        coinpaprika_edges, coinlore_edges,
+        new_cb_edges, new_mb_edges, new_boc_edges,
+        new_cy_edges, new_fx_edges, new_cp_edges, new_bx_edges,
+        new_okx_edges,
+        dex_edges,
     ) = await asyncio.gather(
         get_all_edges(force_refresh=force),
-        get_wise_edges(),
-        get_traditional_edges(),
-        get_yellowcard_edges(),
-        get_remittance_edges(),
-        get_bitso_edges(),
-        get_buda_edges(),
-        get_coingecko_edges(),
-        get_frankfurter_edges(),
-        get_currencyapi_edges(),
-        get_flutterwave_edges(),
-        get_bluelytics_edges(),
-        get_criptoya_edges(),
-        get_bcb_edges(),
-        get_banxico_edges(),
-        get_trm_edges(),
-        get_yadio_edges(),
-        get_valr_edges(),
-        get_coindcx_edges(),
-        get_wazirx_edges(),
-        get_satoshitango_edges(),
-        get_floatrates_edges(),
-        get_binance_p2p_edges(),
-        get_tcmb_edges(),
-        get_nrb_edges(),
-        get_nbp_edges(),
-        get_cnb_edges(),
-        get_nbu_edges(),
-        get_nbg_edges(),
-        get_boi_edges(),
-        get_bnr_edges(),
+        w("Wise", get_wise_edges()),
+        w("Traditional estimates", get_traditional_edges()),
+        w("Yellow Card", get_yellowcard_edges()),
+        w("Remittance estimates", get_remittance_edges()),
+        w("Bitso", get_bitso_edges(), da._bitso_cache, da.BITSO_TTL),
+        w("Buda", get_buda_edges(), da._buda_cache, da.BUDA_TTL),
+        w("CoinGecko (market)", get_coingecko_edges(), da._coingecko_cache, da.COINGECKO_TTL),
+        w("Frankfurter", get_frankfurter_edges(), da._frankfurter_cache, da.FRANKFURTER_TTL),
+        w("CurrencyAPI", get_currencyapi_edges(), da._currencyapi_cache, da.CURRENCYAPI_TTL),
+        w("Bluelytics (AR)", get_bluelytics_edges(), da._bluelytics_cache, da.BLUELYTICS_TTL),
+        w("CriptoYa", get_criptoya_edges(), da._criptoya_cache, da.CRIPTOYA_TTL),
+        w("CriptoYa extra pairs", get_criptoya_pairs_edges(), da._criptoya_pairs_cache, da.CRIPTOYA_TTL),
+        w("Ambito informal (AR)", get_ambito_edges(), da._ambito_cache, da.AMBITO_TTL),
+        w("TGJU (IR)", get_tgju_edges(), da._tgju_cache, da.TGJU_TTL),
+        w("BCB PTAX (BR)", get_bcb_edges(), da._bcb_cache, da.BCB_TTL),
+        w("Banxico (MX)", get_banxico_edges(), da._banxico_cache, da.BANXICO_TTL, needs="BMX_TOKEN"),
+        w("TRM (CO)", get_trm_edges(), da._trm_cache, da.TRM_TTL),
+        w("Yadio (P2P)", get_yadio_edges(), da._yadio_cache, da.YADIO_TTL),
+        w("VALR", get_valr_edges(), da._valr_cache, da.VALR_TTL),
+        w("CoinDCX", get_coindcx_edges(), da._coindcx_cache, da.COINDCX_TTL),
+        w("WazirX", get_wazirx_edges(), da._wazirx_cache, da.WAZIRX_TTL),
+        w("SatoshiTango", get_satoshitango_edges(), da._satoshitango_cache, da.SATOSHITANGO_TTL),
+        w("FloatRates", get_floatrates_edges(), da._floatrates_cache, da.FLOATRATES_TTL),
+        w("Binance P2P (live)", get_binance_p2p_edges(), da._binance_p2p_cache, da.BINANCE_P2P_TTL),
+        w("TCMB (TR)", get_tcmb_edges(), da._tcmb_cache, da.TCMB_TTL),
+        w("NRB (NP)", get_nrb_edges(), da._nrb_cache, da.NRB_TTL),
+        w("NBP (PL)", get_nbp_edges(), da._nbp_cache, da.NBP_TTL),
+        w("CNB (CZ)", get_cnb_edges(), da._cnb_cache, da.CNB_TTL),
+        w("NBU (UA)", get_nbu_edges(), da._nbu_cache, da.NBU_TTL),
+        w("NBG (GE)", get_nbg_edges(), da._nbg_cache, da.NBG_TTL),
+        w("BOI (IL)", get_boi_edges(), da._boi_cache, da.BOI_TTL),
+        w("BNR (RO)", get_bnr_edges(), da._bnr_cache, da.BNR_TTL),
         # get_cbr_edges() removed — sanctioned country
-        get_uphold_edges(),
-        get_ofx_edges(),
-        get_coinbase_edges(),
-        get_gemini_edges(),
-        get_bithumb_edges(),
-        get_bitflyer_edges(),
-        get_independentreserve_edges(),
-        get_cryptocompare_edges(),
-        get_calculator_edges(),
+        w("Uphold", get_uphold_edges(), da._uphold_cache, da.UPHOLD_TTL),
+        w("Coinbase", get_coinbase_edges(), da._coinbase_cache, da.COINBASE_TTL),
+        w("Gemini", get_gemini_edges(), da._gemini_cache, da.GEMINI_TTL),
+        w("Bithumb", get_bithumb_edges(), da._bithumb_cache, da.BITHUMB_TTL),
+        w("bitFlyer", get_bitflyer_edges(), da._bitflyer_cache, da.BITFLYER_TTL),
+        w("IndependentReserve", get_independentreserve_edges(),
+          da._independentreserve_cache, da.INDEPENDENTRESERVE_TTL),
+        w("Banguat (GT)", get_banguat_edges(), da._banguat_cache, da.BCB_TTL),
+        w("BCRP (PE)", get_bcrp_edges(), da._bcrp_cache, da.BCB_TTL),
+        w("CoinPaprika", get_coinpaprika_edges(), da._coinpaprika_cache, da.COINPAPRIKA_TTL),
+        w("CoinLore", get_coinlore_edges(), da._coinlore_cache, da.COINLORE_TTL),
+        new("Frankfurter (central banks)", get_frankfurter_central_bank_edges(), "frankfurter", ns.TTL),
+        new("Mercado Bitcoin (BR)", get_mercado_bitcoin_edges(), "mercado", ns.MERCADO_TTL),
+        new("Bank of Canada (CA)", get_bank_of_canada_edges(), "boc", ns.TTL),
+        new("CriptoYa (regional)", get_criptoya_regional_edges(), "criptoya", ns.MERCADO_TTL),
+        new("Foxbit (BR)", get_foxbit_edges(), "foxbit", ns.MERCADO_TTL),
+        new("Coins.ph (PH)", get_coinsph_edges(), "coinsph", ns.MERCADO_TTL),
+        new("Bitso (extra books)", get_bitso_extra_edges(), "bitso", ns.MERCADO_TTL),
+        new("OKX P2P (AR/VE)", get_okx_p2p_edges(), "okx_p2p", ns.MERCADO_TTL),
+        w("DEX quotes", get_dex_edges(), dex._cache, dex.TTL, flag=("COINNECT_DEX", dex.enabled())),
     )
+    for name in ccxt_adapter.SUPPORTED_EXCHANGES:
+        cycle.observe(name.capitalize(), [e for e in crypto_edges if e.via == name.capitalize()])
+    cycle.save()
     all_edges = (
         crypto_edges + wise_edges + trad_edges + yc_edges + remit_edges
         + bitso_edges + buda_edges + cg_edges
-        + frank_edges + curapi_edges + fw_edges
-        + bluelytics_edges + criptoya_edges
+        + frank_edges + curapi_edges
+        + bluelytics_edges + criptoya_edges + criptoya_pairs_edges
+        + ambito_edges + tgju_edges
         + bcb_edges + banxico_edges + trm_edges
         + yadio_edges + valr_edges + coindcx_edges
         + wazirx_edges + satoshitango_edges + floatrates_edges
         + binance_p2p_edges
         + tcmb_edges + nrb_edges + nbp_edges + cnb_edges
         + nbu_edges + nbg_edges + boi_edges + bnr_edges
-        + uphold_edges + ofx_edges
+        + uphold_edges
         + coinbase_edges + gemini_edges + bithumb_edges
         + bitflyer_edges + independentreserve_edges
-        + cryptocompare_edges
-        + calc_edges
+        + banguat_edges + bcrp_edges
+        + coinpaprika_edges + coinlore_edges
+        + new_cb_edges + new_mb_edges + new_boc_edges
+        + new_cy_edges + new_fx_edges + new_cp_edges + new_bx_edges + new_okx_edges
+        + dex_edges
     )
 
     if not all_edges:
         logger.warning("Refresh returned 0 edges")
         return 0
 
+    # Drop impossible rates (ticker collisions such as HTX "MNT" = Mantle) and
+    # record which providers answered, so stale ones stay visible.
+    from coinnect import freshness, sanity
+    all_edges, dropped = sanity.filter_insane(all_edges, await sanity.reference_usd_rates())
+    # DEX legs are quotes taken at two sizes, never executed: they are estimates, said as such on the page
+    est_edges = remit_edges + trad_edges + dex_edges
+    est_ids = {id(e) for e in est_edges}
+    live_vias = {e.via for e in all_edges if id(e) not in est_ids}
+    freshness.record(all_edges, {e.via for e in est_edges} - live_vias, dropped)
+
     # Store edges globally for instant access by quote endpoint
     global _edges_store
     _edges_store = {"edges": all_edges, "ts": time.monotonic()}
 
-    # Record snapshot + pre-compute the public quote for tracked corridors
+    await _record_tracked_corridors(all_edges)
+
+    return len(all_edges)
+
+
+async def _record_tracked_corridors(all_edges: list) -> None:
+    """Record history snapshots and pre-compute the public quote per tracked corridor.
+
+    Snapshots store the PUBLIC routes (what users are offered), never reference
+    providers such as Banxico at 0%. Rows recorded before this change used the
+    raw quote, so their best_via can name a reference source: that is a known
+    discontinuity in the series.
+    """
+    from coinnect.routing.engine import build_raw_and_public_quote
+
     for from_c, to_c, amount in TRACKED_CORRIDORS:
         try:
-            raw = build_quote(all_edges, from_c, to_c, amount)
-            if raw.routes:
-                await record_snapshot(from_c, to_c, amount, raw.routes)
-            public, _ = build_public_quote(all_edges, from_c, to_c, amount)
+            _raw, public, _ = build_raw_and_public_quote(all_edges, from_c, to_c, amount)
             if public.routes:
+                await record_snapshot(from_c, to_c, amount, public.routes)
                 _quote_cache[quote_cache_key(from_c, to_c, amount)] = {
                     "result": public,
                     "ts": time.monotonic(),
@@ -211,17 +279,20 @@ async def _refresh_once(force: bool = False) -> int:
         except Exception as e:
             logger.debug(f"Snapshot failed {from_c}→{to_c}: {e}")
 
-    return len(all_edges)
-
 
 async def _refresh_loop() -> None:
-    """Refresh rates every 3 minutes; compact history daily and regenerate quests hourly."""
+    """Refresh rates every REFRESH_INTERVAL_S; compact history daily and regenerate quests hourly."""
     last_compaction = 0.0
     last_quests = time.monotonic()
     while True:
         try:
             count = await _refresh_once(force=True)
             logger.info(f"Rate refresh: {count} edges loaded")
+            try:
+                from coinnect import alerts
+                await alerts.deliver(get_cached_edges())
+            except Exception as e:
+                logger.warning(f"Rate alerts failed: {e}")
         except Exception as e:
             logger.error(f"Rate refresh failed: {e}")
         _release_memory()
@@ -231,6 +302,7 @@ async def _refresh_loop() -> None:
             try:
                 removed = compact_history()
                 logger.info(f"History compacted: {removed} rows archived")
+                visits.prune()
             except Exception as e:
                 logger.error(f"History compaction failed: {e}")
 
@@ -244,7 +316,7 @@ async def _refresh_loop() -> None:
             except Exception as e:
                 logger.error(f"Quest generation failed: {e}")
 
-        await asyncio.sleep(180)  # 3 minutes
+        await asyncio.sleep(REFRESH_INTERVAL_S)
 
 
 class _Refresher:
@@ -290,11 +362,13 @@ async def lifespan(app: FastAPI):
     init_db()
     init_keys_db()
     init_analytics_db()
+    visits.init()
+    visits.prune()
     if multiprocessing.parent_process() is not None:
         logger.warning("Running under multiple uvicorn workers: each one refreshes rates and writes snapshots")
     refresher = _Refresher()
     refresher.start()
-    logger.info("Coinnect started — background refresh active (3 min interval)")
+    logger.info(f"Coinnect started — background refresh active ({REFRESH_INTERVAL_S // 60} min interval)")
     yield
     refresher.stop()
 
@@ -311,11 +385,12 @@ app = FastAPI(
         "**For AI agents:** call `/v1/quote` as a tool with `from`, `to`, and `amount` parameters. "
         "Or use the MCP server (`python -m coinnect.mcp_server`) for Claude/MCP-compatible agents.\n\n"
         "Rate limits: 20 req/day / 50/hr anonymous (beta) · 1,000/day free key · "
-        "5,000/day agent key · see coinnect.bot/#pricing"
+        "5,000/day agent key · see coinnect.bot/#api"
     ),
     version="2026.11.02.2",
     contact={"name": "Coinnect", "url": "https://coinnect.bot"},
     license_info={"name": "MIT"},
+    docs_url=None,  # custom /docs below: adds canonical + description for discoverability
     lifespan=lifespan,
 )
 
@@ -360,6 +435,28 @@ async def inject_ga4(request: Request, call_next):
     return response
 
 
+_visit_tasks: set = set()
+
+
+@app.middleware("http")
+async def count_page_views(request: Request, call_next):
+    """First-party page-view counter (coinnect.db.visits): no cookie, no IP stored."""
+    response = await call_next(request)
+    try:
+        if request.method == "GET" and response.status_code == 200 and visits.counts_as_page(request.url.path):
+            h = request.headers
+            # Fire-and-forget on purpose: counting must never slow or fail a page. The task is kept in a
+            # set until it ends so it cannot be collected early; a lost row on shutdown is acceptable.
+            fut = asyncio.get_running_loop().run_in_executor(
+                None, visits.record, client_ip(request), h.get("user-agent", ""), h.get("cf-ipcountry"),
+                h.get("referer"), request.url.path)
+            _visit_tasks.add(fut)
+            fut.add_done_callback(_visit_tasks.discard)
+    except Exception:
+        pass
+    return response
+
+
 @app.middleware("http")
 async def handle_head_requests(request: Request, call_next):
     """Convert HEAD requests to GET — UptimeRobot and similar tools use HEAD."""
@@ -383,8 +480,8 @@ async def security_headers(request: Request, call_next):
     response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://www.googletagmanager.com https://static.cloudflareinsights.com; "
-        "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://cloudflareinsights.com; "
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://www.googletagmanager.com https://static.cloudflareinsights.com https://stats.ndns.club; "
+        "connect-src 'self' https://stats.ndns.club https://www.google-analytics.com https://region1.google-analytics.com https://cloudflareinsights.com; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data: https://api.qrserver.com https://www.google.com https://*.gstatic.com; "
@@ -398,17 +495,71 @@ async def security_headers(request: Request, call_next):
 app.include_router(router)
 app.include_router(admin_router, include_in_schema=False)
 app.include_router(suggest_router)
+from coinnect.mcp_http import router as mcp_http_router
+app.include_router(mcp_http_router)
+
+
+# Official MCP Registry domain verification (public half of the ed25519 key; the private
+# half stays outside the repo).
+MCP_REGISTRY_AUTH = "v=MCPv1; k=ed25519; p=KVwMIMvomdBKZNvBt24TrfV7kdkRFh8AkMIzgLMeMdc="
+
+
+@app.get("/.well-known/mcp-registry-auth", response_class=PlainTextResponse, include_in_schema=False)
+async def mcp_registry_auth():
+    return MCP_REGISTRY_AUTH
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
+SITE_LANGS = ("en", "es", "pt", "fr", "ar", "hi", "bn", "id", "ja", "de", "tl", "vi", "th", "sw", "ur", "zh-CN", "zh-TW")
+_META_ES = ("Coinnect: el mapa abierto y gratuito del dinero global",
+            "Encuentra el mejor tipo de cambio para mover dinero a cualquier lugar. API gratis para personas y agentes de IA. Sin comisiones de afiliados.")
+
+
+def _home_for_lang(lang: str) -> str:
+    """home.html with lang, dir, canonical, title and description of ``lang`` (the page text itself is set by site.js)."""
+    import html as _html
+    import json as _json
+    import re as _re
+    page = (STATIC_DIR / "home.html").read_text(encoding="utf-8")
+    title = desc = None
+    if lang == "es":
+        title, desc = _META_ES
+    else:
+        f = STATIC_DIR / "i18n" / "site" / f"{lang}.js"
+        if f.is_file():
+            m = _re.search(r"=\s*(\{.*\});", f.read_text(encoding="utf-8"), _re.S)
+            try:
+                d = _json.loads(m.group(1)) if m else {}
+                title, desc = d.get("meta_title"), d.get("meta_desc")
+            except ValueError:
+                title = desc = None  # a damaged bundle must not break the page: English title
+    page = page.replace('<html lang="en"', f'<html lang="{lang}"' + (' dir="rtl"' if lang in ("ar", "ur") else ""), 1)
+    page = page.replace('<link rel="canonical" href="https://coinnect.bot/">', f'<link rel="canonical" href="https://coinnect.bot/?lang={lang}">', 1)
+    if title:
+        page = _re.sub(r"<title>.*?</title>", lambda _m: f"<title>{_html.escape(title)}</title>", page, count=1)
+        page = _re.sub(r'(<meta name="description" content=")[^"]*', lambda _m: _m.group(1) + _html.escape(desc or "", quote=True), page, count=1)
+    return page
+
+
 @app.get("/", include_in_schema=False)
-async def root():
-    return FileResponse(STATIC_DIR / "index.html")
+async def root(lang: str | None = None):
+    if lang and lang != "en" and lang in SITE_LANGS:
+        return HTMLResponse(_home_for_lang(lang))
+    return FileResponse(STATIC_DIR / "home.html")
+
+
+@app.get("/sources", include_in_schema=False)
+async def sources_page():
+    return FileResponse(STATIC_DIR / "sources.html")
 
 
 @app.get("/about", include_in_schema=False)
 async def about():
-    return FileResponse(STATIC_DIR / "about.html")
+    from coinnect import freshness
+    snap = freshness.snapshot()
+    live = str(snap["live_fresh"]) if snap["providers"] else "Dozens of"
+    html = (STATIC_DIR / "about.html").read_text().replace("{{LIVE_SOURCES}}", live)
+    return HTMLResponse(html)
 
 
 @app.get("/manifest.json", include_in_schema=False)
@@ -503,7 +654,9 @@ async def health_redirect():
 
 @app.get("/llms.txt", include_in_schema=False)
 async def llms_txt():
-    return FileResponse(STATIC_DIR / "llms.txt", media_type="text/plain")
+    from coinnect import freshness
+    text = (STATIC_DIR / "llms.txt").read_text().replace("{{COVERAGE}}", freshness.coverage_line())
+    return PlainTextResponse(text)
 
 
 @app.get("/.well-known/security.txt", include_in_schema=False)
@@ -511,7 +664,7 @@ async def security_txt():
     content = (
         "Contact: mailto:miguel@coinnect.bot\n"
         "Scope: https://coinnect.bot\n"
-        "Policy: https://coinnect.bot/#pricing\n"
+        "Policy: https://coinnect.bot/#api\n"
         "Preferred-Languages: en, es\n"
         "Expires: 2027-01-01T00:00:00Z\n"
     )
@@ -535,11 +688,11 @@ async def well_known_agent():
         "license": "MIT",
         "contact": "miguel@coinnect.bot",
         "capabilities": {
-            "protocols": ["REST/JSON", "MCP", "OpenAI Tool Use", "Anthropic Tool Use", "x402"],
+            "protocols": ["REST/JSON", "MCP", "OpenAI Tool Use", "Anthropic Tool Use"],
             "authentication": [
                 {"scheme": "anonymous", "rateLimit": "20/day"},
                 {"scheme": "apiKey", "header": "Authorization", "registration": "/v1/keys", "rateLimit": "1000/day"},
-                {"scheme": "x402", "cost": "$0.002 USDC/request", "rateLimit": "unlimited"},
+                {"scheme": "quota", "note": "past a free quota the answer is HTTP 402 with a JSON body; no payment rail is live, nothing is charged"},
             ],
         },
         "services": [
@@ -564,6 +717,13 @@ async def well_known_agent():
     }
     from fastapi.responses import JSONResponse
     return JSONResponse(agent_manifest)
+
+
+@app.get("/v1/openapi.json", include_in_schema=False)
+async def v1_openapi_json():
+    """Same schema as /openapi.json, under the /v1 prefix agents look for it."""
+    from fastapi.responses import JSONResponse
+    return JSONResponse(app.openapi())
 
 
 @app.get("/.well-known/agent-card.json", include_in_schema=False)
@@ -607,7 +767,7 @@ ul{{columns:2;column-gap:2rem;list-style:none;padding:0}} li{{padding:.25rem 0;f
 <ul>{corridors_html}</ul>
 <h2>Countries</h2>
 <ul>{countries_html}</ul>
-<p style="margin-top:2rem;font-size:.75rem;color:#9ca3af">Data updates every 3 minutes · <a href="/v1/snapshot/meta">Open data API</a> · <a href="https://huggingface.co/datasets/coinnect-dev/coinnect-rates">Hugging Face</a></p>
+<p style="margin-top:2rem;font-size:.75rem;color:#9ca3af">Data updates every 5 minutes · <a href="/v1/snapshot/meta">Open data API</a> · <a href="https://huggingface.co/datasets/coinnect-dev/coinnect-rates">Hugging Face</a></p>
 </body></html>""")
 
 
@@ -633,7 +793,7 @@ code{background:#f1f5f9;padding:.15rem .4rem;border-radius:4px;font-size:.85rem}
 </style></head><body>
 <a href="/" class="back">← Back to Coinnect</a>
 <h1>Get Listed on Coinnect</h1>
-<p style="color:#6b7280;font-size:.9rem">Coinnect compares 30+ providers to find the cheapest money transfer routes. Listing is free, neutral, and based on data — not partnerships.</p>
+<p style="color:#6b7280;font-size:.9rem">Coinnect compares live exchange, P2P and central-bank rates, plus remittance services estimated from published fees, to find the cheapest money transfer routes. Listing is free, neutral, and based on data — not partnerships.</p>
 
 <h2>Requirements</h2>
 
@@ -1150,6 +1310,63 @@ async def corridor_page_by_country(from_country: str, to_country: str):
     )
 
 
+@app.get("/send/{from_country}/{to_country}/{from_currency}/{to_currency}/{amount}", include_in_schema=False)
+async def corridor_page_by_amount(from_country: str, to_country: str, from_currency: str, to_currency: str, amount: str):
+    """The corridor page for one amount: /send/mx/us/mxn/usd/1000"""
+    codes = (from_country.lower(), to_country.lower())
+    from_c, to_c, value = from_currency.upper(), to_currency.upper(), parse_amount(amount)
+    if (not all(c in COUNTRY_CODES for c in codes) or from_c not in CURRENCY_NAMES or to_c not in CURRENCY_NAMES
+            or from_c == to_c or value is None):
+        return HTMLResponse(
+            "<html><head><meta name='robots' content='noindex, nofollow'></head><body>"
+            "<h2>Page not found</h2>"
+            "<p>The address is /send/from country/to country/from currency/to currency/amount, "
+            "for example <a href='/send/mx/us/mxn/usd/1000'>/send/mx/us/mxn/usd/1000</a>.</p>"
+            "<p><a href='/explore'>See all corridors</a></p></body></html>",
+            status_code=404,
+        )
+    cache_key = f"corridor:{codes[0]}:{codes[1]}:{from_c}:{to_c}:{format_amount(value)}"
+    page_html = _cache_get(cache_key)
+    if not page_html:
+        edges = get_cached_edges()
+        if not edges:
+            return HTMLResponse(
+                '<html><head><meta http-equiv="refresh" content="30"></head><body><h2>Loading exchange data...</h2>'
+                "<p>Rates are being refreshed. Please try again in 30 seconds.</p></body></html>",
+                status_code=503,
+                headers={"Retry-After": "30"},
+            )
+        page_html = render_corridor_page(from_c, to_c, edges, amount=value, countries=codes)
+        _cache_set(cache_key, page_html)
+    return HTMLResponse(page_html, headers={
+        "Cache-Control": f"public, max-age={REFRESH_INTERVAL_S}, stale-while-revalidate=600"})
+
+
+@app.get("/report", include_in_schema=False)
+async def report_page():
+    return HTMLResponse(render_report_page())
+
+
+@app.get("/alerts", include_in_schema=False)
+async def alerts_page():
+    from coinnect import alerts
+    if not alerts.enabled():
+        raise HTTPException(404, "Rate alerts are not available.")
+    return HTMLResponse(render_alerts_page())
+
+
+def _country_code_redirect(slug: str):
+    async def go():
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(url=f"/rates/{slug}", status_code=301)
+    return go
+
+
+# /mx, /ar, /br: the short address of each country page. One route per known code, so other paths keep their 404.
+for _code, _slug in COUNTRY_CODES.items():
+    app.add_api_route(f"/{_code}", _country_code_redirect(_slug), methods=["GET"], include_in_schema=False)
+
+
 @app.get("/send/{corridor}", include_in_schema=False)
 async def corridor_page(corridor: str):
     """SEO corridor page: /send/usd-to-mxn"""
@@ -1178,7 +1395,7 @@ async def corridor_page(corridor: str):
     cached = _cache_get(cache_key)
     if cached:
         resp = HTMLResponse(cached)
-        resp.headers["Cache-Control"] = "public, max-age=180, stale-while-revalidate=600"
+        resp.headers["Cache-Control"] = f"public, max-age={REFRESH_INTERVAL_S}, stale-while-revalidate=600"
         return resp
 
     edges = get_cached_edges()
@@ -1195,8 +1412,42 @@ async def corridor_page(corridor: str):
     page_html = render_corridor_page(from_c, to_c, edges)
     _cache_set(cache_key, page_html)
     resp = HTMLResponse(page_html)
-    resp.headers["Cache-Control"] = "public, max-age=180, stale-while-revalidate=600"
+    resp.headers["Cache-Control"] = f"public, max-age={REFRESH_INTERVAL_S}, stale-while-revalidate=600"
     return resp
+
+
+async def _niche_response(slug: str):
+    cache_key = f"niche:{slug}"
+    cached = _cache_get(cache_key)
+    if cached:
+        resp = HTMLResponse(cached)
+        resp.headers["Cache-Control"] = f"public, max-age={REFRESH_INTERVAL_S}, stale-while-revalidate=600"
+        return resp
+    edges = get_cached_edges()
+    if not edges:
+        return HTMLResponse(
+            "<html><body><h2>Loading exchange data...</h2>"
+            "<p>Rates are being refreshed. Please try again in 30 seconds.</p>"
+            "<p><a href='/'>Back to Coinnect</a></p>"
+            '<meta http-equiv="refresh" content="30"></body></html>',
+            status_code=503,
+            headers={"Retry-After": "30"},
+        )
+    page_html = render_niche_page(slug, edges)
+    _cache_set(cache_key, page_html)
+    resp = HTMLResponse(page_html)
+    resp.headers["Cache-Control"] = f"public, max-age={REFRESH_INTERVAL_S}, stale-while-revalidate=600"
+    return resp
+
+
+@app.get("/usd-to-ars-blue-rate-api", include_in_schema=False)
+async def niche_usd_ars_blue_api():
+    return await _niche_response("usd-to-ars-blue-rate-api")
+
+
+@app.get("/open-source-money-transfer-comparison", include_in_schema=False)
+async def niche_open_source_comparison():
+    return await _niche_response("open-source-money-transfer-comparison")
 
 
 @app.get("/rates/{slug}", include_in_schema=False)
@@ -1382,16 +1633,69 @@ async def exchange_profile(slug: str):
     return HTMLResponse(page_html)
 
 
+WHITEPAPER_JSONLD = json.dumps({
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Coinnect Whitepaper — The Open Routing Layer for Global Money",
+    "description": "Coinnect white paper: open-source money routing layer. Finds cheapest path between any currencies via fiat, crypto, and P2P networks.",
+    "url": "https://coinnect.bot/whitepaper",
+    "mainEntityOfPage": "https://coinnect.bot/whitepaper",
+    "image": "https://coinnect.bot/static/og-image.png",
+    "inLanguage": "en",
+    "author": {"@type": "Organization", "name": "Coinnect", "url": "https://coinnect.bot"},
+    "publisher": {"@type": "Organization", "name": "Coinnect", "url": "https://coinnect.bot"},
+}, ensure_ascii=False).replace("</", "<\\/")
+
+
+@app.get("/docs", include_in_schema=False)
+async def swagger_docs():
+    """Swagger UI with a canonical link and meta description (was FastAPI's bare default)."""
+    from fastapi.openapi.docs import get_swagger_ui_html
+    resp = get_swagger_ui_html(openapi_url="/openapi.json", title="Coinnect API docs")
+    head = (
+        '<link rel="canonical" href="https://coinnect.bot/docs">'
+        '<meta name="description" content="Coinnect REST API reference (OpenAPI 3.1): quote, routes, '
+        'rates and API keys for the free open map of global money. Free for humans and AI agents.">'
+        '<meta property="og:title" content="Coinnect API docs">'
+        '<meta property="og:type" content="website">'
+        '<meta property="og:url" content="https://coinnect.bot/docs">'
+        '<meta property="og:image" content="https://coinnect.bot/static/og-image.png">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        # Swagger's version and spec-url chips are white on light grey and fail contrast.
+        '<style>.swagger-ui .info .title small pre.version,.swagger-ui .info .title small.version-stamp pre.version{color:#fff}'
+        '.swagger-ui .info .title small{background:#4b5563!important}.swagger-ui .info .title small.version-stamp{background:#3f6212!important}'
+        '.swagger-ui .info a{color:#1d4ed8!important;text-decoration:underline}'
+        # Method badges: white on Swagger's pastel blue and green is about 2:1.
+        '.swagger-ui .opblock-get .opblock-summary-method{background:#0b5cad!important}'
+        '.swagger-ui .opblock-post .opblock-summary-method{background:#0f6b45!important}'
+        '.swagger-ui .opblock-put .opblock-summary-method{background:#8a5300!important}'
+        '.swagger-ui .opblock-delete .opblock-summary-method{background:#b3261e!important}'
+        '.swagger-ui .opblock-patch .opblock-summary-method{background:#0f6b63!important}'
+        '.swagger-ui .json-schema-2020-12-expand-deep-button{color:#4b5563!important}</style>'
+    )
+    html_body = resp.body.decode().replace("<html>", '<html lang="en">', 1).replace("<head>", "<head>" + head, 1)
+    return HTMLResponse(html_body)
+
+
+WHITEPAPER_CTA = (
+    '<div class="cn-cta">'
+    '<a class="primary" href="/" data-i18n="cta_quote">Try a live quote</a>'
+    '<a href="/#api" data-i18n="key_title">Get your API key</a>'
+    '</div>'
+)
+
+
 @app.get("/whitepaper", include_in_schema=False)
 async def whitepaper():
     import markdown as md_lib
     text = (DOCS_DIR / "whitepaper.md").read_text()
-    body = md_lib.markdown(text, extensions=["tables", "fenced_code", "nl2br"])
+    body = md_lib.markdown(text, extensions=["tables", "fenced_code", "nl2br", "toc"])
     # Cache-bust SVG images
     import time as _t
     _cb = str(int(_t.time()))
     body = body.replace('/static/routing-diagram.svg', f'/static/routing-diagram.svg?v={_cb}')
     body = body.replace('/static/architecture.svg', f'/static/architecture.svg?v={_cb}')
+    body = body.replace("</h1>", "</h1>" + WHITEPAPER_CTA, 1)
     resp = HTMLResponse(f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1399,16 +1703,23 @@ async def whitepaper():
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Coinnect Whitepaper — The Open Routing Layer for Global Money</title>
   <meta name="description" content="Coinnect white paper: open-source money routing layer. Finds cheapest path between any currencies via fiat, crypto, and P2P networks. Mission-driven, no affiliate fees.">
+  <link rel="canonical" href="https://coinnect.bot/whitepaper">
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://coinnect.bot/whitepaper">
+  <meta property="og:title" content="Coinnect Whitepaper — The Open Routing Layer for Global Money">
+  <meta property="og:description" content="Coinnect white paper: open-source money routing layer. Finds cheapest path between any currencies via fiat, crypto, and P2P networks. Mission-driven, no affiliate fees.">
+  <meta property="og:image" content="https://coinnect.bot/static/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{WHITEPAPER_JSONLD}</script>
   <style>
     *{{box-sizing:border-box;}}
     body{{margin:0;font-family:Georgia,serif;line-height:1.75;color:#1a1a1a;background:#fff;}}
 
-    /* Sticky top nav */
-    .topnav{{position:sticky;top:0;z-index:100;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;padding:.75rem 2rem;font-family:system-ui,sans-serif;}}
-    .topnav-logo{{display:flex;align-items:center;gap:.6rem;text-decoration:none;color:#1a1a1a;font-weight:700;font-size:.95rem;}}
-    .topnav-logo svg{{width:28px;height:28px;}}
-    .topnav-back{{display:inline-flex;align-items:center;gap:.4rem;text-decoration:none;color:#6b7280;font-size:.85rem;padding:.4rem .9rem;border:1px solid #e2e8f0;border-radius:8px;transition:all .15s;background:#fff;}}
-    .topnav-back:hover{{color:#06b6d4;border-color:#06b6d4;background:#f0fdfe;}}
+    /* Shared header chrome (see /static/page-chrome.js) */
+    :root{{--cn-bg:#fff;--cn-fg:#1a1a1a;--cn-muted:#6b7280;--cn-line:#e2e8f0;--cn-accent:#0e7490;--cn-on-accent:#fff;--cn-note-bg:#f0fdfe;}}
+    .cn-logo svg{{width:28px;height:28px;}}
+    h2[id],h3[id]{{scroll-margin-top:90px;}}
 
     /* Content */
     .content{{max-width:760px;margin:0 auto;padding:2.5rem 1.5rem 4rem;}}
@@ -1421,11 +1732,13 @@ async def whitepaper():
     pre{{background:#f1f5f9;padding:1.1rem;border-radius:8px;overflow-x:auto;border:1px solid #e2e8f0;}}
     pre code{{background:none;padding:0;font-size:.85em;}}
     hr{{border:none;border-top:1px solid #e2e8f0;margin:2.5rem 0;}}
-    a{{color:#06b6d4;}}
+    a{{color:#0e7490;}}
+    .content p a,.content li a,.content td a{{text-decoration:underline;text-underline-offset:2px;}}
     li{{margin:.4rem 0;}}
     blockquote{{margin:1.5rem 0;padding:.8rem 1.2rem;border-left:3px solid #06b6d4;background:#f0fdfe;color:#374151;font-style:italic;}}
-    table{{border-collapse:collapse;width:100%;margin:1.5rem 0;font-family:system-ui;font-size:.88rem;}}
-    th{{background:#0891b2;color:#fff;text-align:left;padding:.55rem .8rem;}}
+    table{{display:block;overflow-x:auto;border-collapse:collapse;max-width:100%;margin:1.5rem 0;font-family:system-ui;font-size:.88rem;}}
+    img{{max-width:100%;height:auto;}}
+    th{{background:#0e7490;color:#fff;text-align:left;padding:.55rem .8rem;}}
     td{{padding:.55rem .8rem;border-bottom:1px solid #e2e8f0;}}
     tr:nth-child(even) td{{background:#f8fafc;}}
 
@@ -1436,18 +1749,28 @@ async def whitepaper():
 <body>
   <div class="progress" id="prog"></div>
 
-  <nav class="topnav" role="navigation" aria-label="Site navigation">
-    <a href="/" class="topnav-logo" aria-label="Coinnect home">
+  <header class="cn-bar">
+    <a class="cn-logo" href="/" aria-label="Coinnect home">
       <svg width="28" height="28" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="22" r="11" fill="none" stroke="#06b6d4" stroke-width="2.5"/><circle cx="28" cy="22" r="11" fill="none" stroke="#06b6d4" stroke-width="2.5"/><path d="M8 22 L36 22" stroke="#06b6d4" stroke-width="2" stroke-linecap="round"/><path d="M32 18 L36 22 L32 26" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="22" r="2" fill="#06b6d4"/></svg>
       Coinnect
     </a>
-    <a href="/" class="topnav-back" aria-label="Back to Coinnect app">← Back to app</a>
-  </nav>
+    <nav class="cn-nav" aria-label="Site">
+      <a href="/" data-i18n="back_app">&larr; Back to app</a>
+      <a href="/about" data-i18n="nav_about">About</a>
+      <a href="/whitepaper" aria-current="page" data-i18n="nav_whitepaper">Whitepaper</a>
+      <a href="/docs" data-i18n="nav_api">API docs</a>
+      <a href="/#api" data-i18n="nav_pricing">Pricing</a>
+      <div id="langPicker"></div>
+    </nav>
+  </header>
+  <p id="enNote" class="cn-en-note" data-i18n="page_en_only">This page is in English. The menu and buttons follow the language you pick.</p>
 
-  <main class="content" role="main">
+  <main class="content" role="main" dir="ltr" lang="en">
     {body}
   </main>
 
+  <script src="/static/i18n.js?v=2026.11.23.1"></script>
+  <script src="/static/page-chrome.js?v=2026.11.23.1"></script>
   <script>
     const prog=document.getElementById('prog');
     window.addEventListener('scroll',()=>{{
@@ -1460,3 +1783,16 @@ async def whitepaper():
 </html>""")
     resp.headers["Cache-Control"] = "no-cache, must-revalidate"
     return resp
+
+
+def run() -> None:
+    """Console script `coinnect-api`: one worker, because each process runs its own refresher."""
+    import os
+
+    import uvicorn
+
+    uvicorn.run(app, host=os.environ.get("COINNECT_HOST", "127.0.0.1"), port=int(os.environ.get("COINNECT_PORT", "8100")))
+
+
+if __name__ == "__main__":
+    run()

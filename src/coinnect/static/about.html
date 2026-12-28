@@ -2,6 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>About — Coinnect</title>
   <meta name="description" content="Coinnect is an open money routing engine. Built by KOA Labs from Mexico City. No custody, no KYC, no affiliate fees. Free for humans and AI agents.">
@@ -16,40 +17,58 @@
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="stylesheet" href="/static/tailwind.css">
   <style>
-    body { background: #0F172A; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0F172A; color: #f1f5f9; font-family: "Schibsted Grotesk", system-ui, -apple-system, sans-serif; }
     .legal { max-width: 780px; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
     .legal h1 { font-size: 2rem; font-weight: 700; margin-bottom: 0.25rem; color: #f1f5f9; }
-    .legal .updated { color: #64748b; font-size: 0.875rem; margin-bottom: 2.5rem; }
+    .legal .updated { color: #94a3b8; font-size: 0.875rem; margin-bottom: 2.5rem; }
     .legal h2 { font-size: 1.25rem; font-weight: 600; margin: 2.25rem 0 0.75rem; color: #e2e8f0; }
     .legal p, .legal li { font-size: 0.95rem; line-height: 1.7; color: #94a3b8; }
     .legal ul, .legal ol { padding-left: 1.5rem; margin-bottom: 1rem; }
     .legal li { margin-bottom: 0.35rem; }
-    .legal a { color: #6366f1; text-decoration: none; }
+    .legal a { color: #818cf8; text-decoration: underline; text-underline-offset: 2px; }
     .legal a:hover { text-decoration: underline; }
     .legal strong { color: #e2e8f0; }
     .legal .highlight { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1rem 1.25rem; margin: 1.25rem 0; }
-    .legal .nav-back { display: inline-block; margin-bottom: 2rem; color: #6366f1; font-size: 0.9rem; }
+    .legal .nav-back { display: inline-block; margin-bottom: 2rem; color: #818cf8; font-size: 0.9rem; }
     .legal .stat-row { display: flex; flex-wrap: wrap; gap: 24px; margin: 1.5rem 0; }
     .legal .stat-row .stat { flex: 1; min-width: 150px; }
-    .legal .stat .num { font-family: 'JetBrains Mono', 'IBM Plex Mono', monospace; font-size: 1.6rem; font-weight: 700; color: #f1f5f9; font-variant-numeric: tabular-nums; }
-    .legal .stat .lbl { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; margin-top: 4px; font-weight: 600; }
+    .legal .stat .num { font-family: 'DM Mono', ui-monospace, monospace; font-size: 1.6rem; font-weight: 500; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+    .legal .stat .lbl { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; margin-top: 4px; font-weight: 600; }
+    :root { --cn-bg:#0F172A; --cn-fg:#f1f5f9; --cn-muted:#94a3b8; --cn-line:#334155; --cn-accent:#22d3ee; --cn-note-bg:#1e293b; --cn-on-accent:#0F172A; }
+    .legal { padding-top: 2rem; }
     @media (max-width: 600px) { .legal h1 { font-size: 1.5rem; } }
+    @view-transition { navigation: auto; }
   </style>
-</head>
+<script defer src="https://stats.ndns.club/script.js" data-website-id="4c7cc1e2-5850-428f-b8dd-9f2af0b5dba2"></script></head>
 <body>
-<div class="legal">
-  <a href="/" class="nav-back">&larr; Back to Coinnect</a>
+<header class="cn-bar">
+  <a class="cn-logo" href="/" aria-label="Coinnect home">Coinnect</a>
+  <nav class="cn-nav" aria-label="Site">
+    <a href="/" data-i18n="back_app">&larr; Back to app</a>
+    <a href="/about" aria-current="page" data-i18n="nav_about">About</a>
+    <a href="/whitepaper" data-i18n="nav_whitepaper">Whitepaper</a>
+    <a href="/docs" data-i18n="nav_api">API docs</a>
+    <a href="/#api" data-i18n="nav_pricing">Pricing</a>
+    <div id="langPicker"></div>
+  </nav>
+</header>
+<p id="enNote" class="cn-en-note" data-i18n="page_en_only">This page is in English. The menu and buttons follow the language you pick.</p>
+<div class="legal" dir="ltr" lang="en">
   <h1>About Coinnect</h1>
   <p class="updated">Built in Mexico City &middot; KOA Labs</p>
+  <div class="cn-cta">
+    <a class="primary" href="/" data-i18n="cta_quote">Try a live quote</a>
+    <a href="/#api" data-i18n="key_title">Get your API key</a>
+  </div>
 
   <div class="highlight">
-    <p><strong>Coinnect is an open money routing engine.</strong> We compare 80+ exchanges, remittance providers, and P2P markets to find the cheapest path between any two currencies. Free for humans, free for AI agents, no custody, no KYC, no affiliate fees.</p>
+    <p><strong>Coinnect is an open money routing engine.</strong> We compare crypto exchanges, P2P markets, central-bank reference rates and remittance services to find the cheapest path between any two currencies. Free for humans, free for AI agents, no custody, no KYC, no affiliate fees.</p>
   </div>
 
   <div class="stat-row">
-    <div class="stat"><div class="num">80+</div><div class="lbl">Currency exchanges</div></div>
+    <div class="stat"><div class="num">{{LIVE_SOURCES}}</div><div class="lbl">Live rate sources at the last refresh</div></div>
     <div class="stat"><div class="num">15</div><div class="lbl">Live corridors</div></div>
-    <div class="stat"><div class="num">3 min</div><div class="lbl">Refresh interval</div></div>
+    <div class="stat"><div class="num">5 min</div><div class="lbl">Refresh interval</div></div>
     <div class="stat"><div class="num">0</div><div class="lbl">Affiliate fees</div></div>
   </div>
 
@@ -63,8 +82,8 @@
     <li><strong>Wise</strong> static fiat rates</li>
     <li><strong>Yellow Card</strong> Africa rails (NGN, KES, GHS, UGX)</li>
     <li><strong>Western Union + MoneyGram</strong> baseline rates</li>
-    <li><strong>MPP</strong> (Machine Payment Protocol, <a href="https://mpp.dev">mpp.dev</a>) micropayment support for agentic usage — Tempo USDC on <code>/v1/quote</code></li>
-    <li><strong>Background refresh every 3 minutes</strong>, history persisted in SQLite</li>
+    <li><strong>MPP</strong> (Machine Payment Protocol, <a href="https://mpp.dev">mpp.dev</a>) built for agentic micropayments; switched off today (nothing is charged: past the free quota the API answers HTTP 402 with a JSON body and how to get a free key)</li>
+    <li><strong>Background refresh every 5 minutes</strong>, history persisted in SQLite</li>
   </ul>
 
   <h2>Built for AI agents</h2>
@@ -80,8 +99,16 @@
   <p>If Coinnect ever charges, it will be for premium features (higher rate limits, real-time SLAs, white-label embeds) — never for the public API or the free comparison.</p>
 
   <h2>Open code, open data</h2>
-  <p>The core comparison engine is open source. The historical rate data is exportable. The MCP server is published on PyPI. The methodology is documented at <a href="/docs">/docs</a>.</p>
-  <p>If you find a bug or want a new exchange added, open an issue on <a href="https://github.com/koalabs/coinnect">github.com/koalabs/coinnect</a> or write us at <a href="mailto:hello@coinnect.bot">hello@coinnect.bot</a>.</p>
+  <p>The core comparison engine is open source. The historical rate data is exportable. The MCP server runs from the source code (<code>python -m coinnect.mcp_server</code>). The methodology is documented at <a href="/docs">/docs</a>.</p>
+  <p>If you find a bug or want a new exchange added, open an issue on <a href="https://github.com/coinnect-dev/coinnect">github.com/coinnect-dev/coinnect</a> or write us at <a href="mailto:hello@coinnect.bot">hello@coinnect.bot</a>.</p>
+
+  <h2 id="support">Support the project</h2>
+  <p>Coinnect takes no commission from any provider and shows no ads. If it saved you money, a donation keeps the sources running. Crypto only for now; we never ask for one inside the comparison.</p>
+  <ul>
+    <li>ETH / USDC: <code style="overflow-wrap:anywhere">0xf0813041b9b017a88f28B8600E73a695E2B02e0A</code></li>
+    <li>BTC: <code style="overflow-wrap:anywhere">bc1q7jxdfgv6gacyx5vmmnz2nekxhptxym69ducaqz</code></li>
+  </ul>
+  <p>Other ways to help: report a wrong rate or a missing provider on <a href="https://github.com/coinnect-dev/coinnect/issues">GitHub</a>, or link to Coinnect from your site.</p>
 
   <h2>Contact</h2>
   <ul>
@@ -90,7 +117,9 @@
     <li>Security disclosures: <a href="mailto:security@coinnect.bot">security@coinnect.bot</a></li>
   </ul>
 
-  <p style="margin-top:3rem;color:#64748b;font-size:0.85rem;">Coinnect &middot; 2026 &middot; Built by <a href="https://koalabs.ai">KOA Labs</a> in Mexico City</p>
+  <p style="margin-top:3rem;color:#94a3b8;font-size:0.85rem;">Coinnect &middot; 2026 &middot; Built by <a href="https://koalabs.ai">KOA Labs</a> in Mexico City</p>
 </div>
+<script src="/static/i18n.js?v=2026.11.23.1"></script>
+<script src="/static/page-chrome.js?v=2026.11.23.1"></script>
 </body>
 </html>

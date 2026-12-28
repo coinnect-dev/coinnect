@@ -1,0 +1,126 @@
+{
+ "sell": {
+  "code": 0,
+  "data": {
+   "buy": [],
+   "sell": [
+    {
+     "price": "1753.99",
+     "side": "sell",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "203.04",
+     "quoteMinAmountPerOrder": "100000.00",
+     "quoteMaxAmountPerOrder": "356130.12"
+    },
+    {
+     "price": "1754.10",
+     "side": "sell",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "28.72",
+     "quoteMinAmountPerOrder": "25000.00",
+     "quoteMaxAmountPerOrder": "50377.75"
+    },
+    {
+     "price": "1754.33",
+     "side": "sell",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "6693.73",
+     "quoteMinAmountPerOrder": "35000.00",
+     "quoteMaxAmountPerOrder": "11743011.35"
+    },
+    {
+     "price": "1754.47",
+     "side": "sell",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "214.70",
+     "quoteMinAmountPerOrder": "35000.00",
+     "quoteMaxAmountPerOrder": "376684.70"
+    },
+    {
+     "price": "1754.62",
+     "side": "sell",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "2105.06",
+     "quoteMinAmountPerOrder": "30000.00",
+     "quoteMaxAmountPerOrder": "3693580.37"
+    },
+    {
+     "price": "1755.00",
+     "side": "sell",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "946.19",
+     "quoteMinAmountPerOrder": "100000.00",
+     "quoteMaxAmountPerOrder": "1660563.45"
+    }
+   ]
+  }
+ },
+ "buy": {
+  "code": 0,
+  "data": {
+   "buy": [
+    {
+     "price": "1751.01",
+     "side": "buy",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "29.84",
+     "quoteMinAmountPerOrder": "20000.00",
+     "quoteMaxAmountPerOrder": "52250.13"
+    },
+    {
+     "price": "1750.10",
+     "side": "buy",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "2243.00",
+     "quoteMinAmountPerOrder": "400000.00",
+     "quoteMaxAmountPerOrder": "3925474.30"
+    },
+    {
+     "price": "1750.01",
+     "side": "buy",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "71.15",
+     "quoteMinAmountPerOrder": "25000.00",
+     "quoteMaxAmountPerOrder": "124513.21"
+    },
+    {
+     "price": "1750.00",
+     "side": "buy",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "37375.79",
+     "quoteMinAmountPerOrder": "1000000.00",
+     "quoteMaxAmountPerOrder": "65407632.50"
+    },
+    {
+     "price": "1750.00",
+     "side": "buy",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "49918.15",
+     "quoteMinAmountPerOrder": "200000.00",
+     "quoteMaxAmountPerOrder": "87356762.50"
+    },
+    {
+     "price": "1749.71",
+     "side": "buy",
+     "baseCurrency": "usdt",
+     "quoteCurrency": "ars",
+     "availableAmount": "1201.84",
+     "quoteMinAmountPerOrder": "200000.00",
+     "quoteMaxAmountPerOrder": "964103.38"
+    }
+   ],
+   "sell": []
+  }
+ }
+}

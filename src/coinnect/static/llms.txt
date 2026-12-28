@@ -1,10 +1,10 @@
 # Coinnect
 
-> Open money routing engine. Finds the cheapest path between any two currencies — fiat, crypto, P2P — across 80+ adapters worldwide. Free API, agent-friendly, community-verified.
+> Open money routing engine. Finds the cheapest path between any two currencies — fiat, crypto, P2P — across crypto exchanges, P2P markets, central-bank reference rates and remittance services. Free API, agent-friendly, community-verified.
 
 ## What Coinnect does
 
-Coinnect compares 80+ exchanges and remittance providers in real time to find the cheapest way to move money across borders. No affiliate fees, no custody, no sign-up required.
+Coinnect compares crypto exchanges, P2P markets, central-bank reference rates and remittance services to find the cheapest way to move money across borders. No affiliate fees, no custody, no sign-up required.
 
 The corridor and adapter graph is public and free. Anyone can query rates, discover routes, and build products on top.
 
@@ -35,17 +35,19 @@ Every verification improves routing accuracy for everyone.
 ## Agent Integration
 
 - Agent Card: /.well-known/agent-card.json (A2A protocol v0.3)
-- MCP Server: pip install coinnect && python -m coinnect.mcp_server
+- MCP Server: run from the source code with python -m coinnect.mcp_server (not published on PyPI)
 - Skills: coinnect_quote, coinnect_corridors, coinnect_explain_route, coinnect_verify, coinnect_quests, coinnect_payment_route
 
 ## Coverage
 
-80+ adapters. 50+ currencies. 21 crypto exchanges (live order books). 9 central banks. 21+ remittance providers. Rates refresh every 3 minutes.
+{{COVERAGE}}
+
+Remittance services marked as estimates do not publish a rate API: their cost comes from their published fees times a reference exchange rate. Check the provider's own site before sending.
 
 ## Pricing
 
-Free for everyone. Anonymous: 20 req/day. Free API key (no signup): 1,000/day via POST /v1/keys. Pay-per-request on /v1/quote via MPP (Machine Payment Protocol, https://mpp.dev): Tempo USDC at $0.0001/req (Moderato testnet currently, mainnet pending). Stripe card at $1.00/req available when configured. Standard 402 challenge: WWW-Authenticate / Authorization / Payment-Receipt headers.
+Free for everyone. Anonymous: 20 req/day (50/hour). Free API key (no signup, one POST): 1,000/day, 100/hour via POST /v1/keys; send it as X-Api-Key. Past a quota the answer is HTTP 402 Payment Required with a JSON body (what ran out, how to get a key, contact). Nothing is charged today: no payment rail is live yet. Pay-per-request (MPP, https://mpp.dev) is built but switched off until paid plans open.
 
 ## Part of KOA Labs
 
-Built by KOA Labs (koalabs.ai). Part of the ceiba.to community network. Open source.
+Built by KOA Labs (koalabs.ai). Part of the ceiba.to community network. Open source under the MIT licence: https://github.com/coinnect-dev/coinnect

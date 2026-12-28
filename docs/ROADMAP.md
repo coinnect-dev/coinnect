@@ -29,7 +29,7 @@
 
 ## Later
 
-- **x402 micropayments** — USDC on Base L2, pay-per-query for unlimited API access
+- **x402 micropayments** (planned, not active) — USDC on Base L2, pay-per-query for unlimited API access
 - **Machine Tipping Protocol** ([mtp.bot](https://mtp.bot)) — micropayments to rate contributors
 - **Stellar anchors** — M-Pesa, Wave, GCash via Stellar network
 - **Taproot Assets** — stablecoins over Lightning Network

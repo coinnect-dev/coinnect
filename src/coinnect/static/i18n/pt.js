@@ -32,7 +32,7 @@ I18N['pt']={
   sponsor_gh:'❤️ Patrocinar no GitHub',buy_coffee:'☕ Me pague um café',read_wp:'📄 Ler o white paper',
   view_gh:'Ver no GitHub →',
   open_source:'Protocolo aberto · Licença MIT · Mapeando as rotas do dinheiro na internet',
-  footer_rates:'Taxas atualizam a cada 3 min',footer_nofunds:'Coinnect nunca detém seus fundos',
+  footer_rates:'Taxas atualizam a cada 5 min',footer_nofunds:'Coinnect nunca detém seus fundos',
   footer_notrack:'Desativar rastreamento',footer_disclaimer:'Aviso',cookie_understood:'Entendido',
   cookie_text:'Usamos Google Analytics para entender como as pessoas usam o Coinnect. Nenhum dado pessoal é vendido.',
   cookie_decline:'Recusar análise',cookie_accept:'Aceitar',
@@ -60,7 +60,7 @@ I18N['pt']={
   miguel_ps:'P.S. — Também adoraria me envolver em um projeto florestal. Adoro a natureza. Se você tem um terreno que gostaria de reflorestar, entre em contato — vamos pensar juntos em um plano para conseguir os recursos. 🌱',
   step_convert:'Converter {from} para {to} via {via}',step_you_give:'Você envia: {amount} {currency}',step_you_get:'Você recebe: ≈{amount} {currency}',step_fee:'Taxa: {fee}%',step_time:'Tempo: ≈{time}',
   ds_title:'30+ fontes de dados',ds_sub:'Cada busca verifica todas as fontes. Sem taxas de afiliado nem margens ocultas.',
-  badge_live:'TAXA AO VIVO',badge_live_desc:'API de exchange, atualizada ~3 min',
+  badge_live:'TAXA AO VIVO',badge_live_desc:'API de exchange, atualizada ~5 min',
   badge_official:'OFICIAL',badge_official_desc:'Taxa do banco central / país',
   badge_reference:'REFERÊNCIA',badge_reference_desc:'Agregador de dados de mercado',
   badge_estimated:'ESTIMADO',badge_estimated_desc:'Tabelas de taxas publicadas',
@@ -74,4 +74,5 @@ I18N['pt']={
   step_narrative_send:'Envie',step_narrative_then:'Depois entregue',step_narrative_finally:'Por fim, envie',
   step_narrative_receive:'recebe',step_narrative_in:'em',step_by_step:'Passo a passo',
   key_error_rate:'Muitas chaves criadas a partir da sua conexão. Tente novamente em uma hora.',key_error_net:'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
+  nav_about:"Sobre",back_app:"← Voltar ao app",cta_quote:"Experimente uma cotação ao vivo",cta_x402:"Pague por chamada com x402",page_en_only:"Esta página está em inglês. O menu e os botões seguem o idioma escolhido.",
 };

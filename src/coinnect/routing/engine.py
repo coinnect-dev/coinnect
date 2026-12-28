@@ -3,9 +3,15 @@ Route engine — finds cheapest/fastest paths between currencies.
 Uses Dijkstra on a live currency graph built from exchange rates.
 """
 
+import copy
+import re
 import heapq
 from dataclasses import dataclass
 from datetime import datetime, UTC
+
+from coinnect.routing.chains import hop_ok, is_dex
+from coinnect.routing.fiat_access import leg_offered, venue_serves
+from coinnect.routing.roles import REFERENCE, REFERENCE_NAMES, is_executable, role_of
 
 
 @dataclass
@@ -55,6 +61,7 @@ class Edge:
     exchange_rate: float = 1.0  # units of to_currency per 1 from_currency
     min_amount: float = 0.01    # minimum send amount in from_currency
     max_amount: float = 1_000_000.0  # maximum send amount in from_currency
+    network: str = ""   # chain a DEX leg runs on ("base", "arbitrum", ...); "" for everything else
 
 
 # Currencies a route may pass *through*. The ~6,000 altcoins on the exchanges stay
@@ -73,27 +80,43 @@ FIAT_HUBS = frozenset("""
 """.split())
 ROUTING_HUBS = CRYPTO_HUBS | FIAT_HUBS
 
-# Pure data sources, not transfer services: they can bridge a multi-hop search
-# but a route that uses one is never shown. CriptoYa's per-exchange feeds use the
-# "(AR)" suffix and are aggregated price data too.
-REFERENCE_PROVIDERS = frozenset({
-    "Market rate", "ECB (reference)", "FloatRates", "x-rates.com (mid-market)",
-    "Yadio (P2P)", "CoinGecko (market)",
-    "BCB PTAX (BR)", "Banxico (MX)", "TRM (CO)", "TCMB (TR)", "NBP (PL)", "CNB (CZ)",
-    "NBU (UA)", "NBG (GE)", "BOI (IL)", "BNR (RO)", "NRB (NP)",
-    "Blue market (AR)", "Official (AR)", "Dolar Blue (AR)", "MEP (AR)", "CCL (AR)",
-    "Parallel (LB)",
-})
+# Which sources are venues and which are published rates lives in routing/roles.py.
+# REFERENCE_PROVIDERS stays as the set of reference names for modules that read it (fusion).
+REFERENCE_PROVIDERS = REFERENCE_NAMES
 
 
 def is_reference_provider(via: str) -> bool:
-    return via in REFERENCE_PROVIDERS or via.endswith(" (AR)")
+    return role_of(via) == REFERENCE
+
+
+# What an Edge carries when its source states no limit. They are "no limit", not 0.01 BTC or 1,000,000 rupiah.
+UNSET_MIN, UNSET_MAX = 0.01, 1_000_000.0
+
+
+def fits(edge: Edge, amount: float) -> bool:
+    """Does the venue take this much? ``amount`` is in the edge's own from_currency (max_amount=0: no limit)."""
+    return ((edge.min_amount == UNSET_MIN or amount >= edge.min_amount)
+            and (edge.max_amount in (0, UNSET_MAX) or amount <= edge.max_amount))
 
 
 def routable_edges(edges: list[Edge], start: str, end: str) -> list[Edge]:
     """Keep only edges whose currencies are hubs or this query's endpoints."""
     allowed = ROUTING_HUBS | {start, end}
     return [e for e in edges if e.from_currency in allowed and e.to_currency in allowed]
+
+
+def executable_edges(edges: list[Edge], start: str, end: str) -> list[Edge]:
+    """Edges a person can execute: the source is a venue, and the currencies in the
+    middle of a route are crypto hubs (fiat only at the two ends of the corridor)."""
+    return [
+        e for e in edges
+        if is_executable(e.via)
+        and leg_offered(e.via, e.from_currency, e.to_currency)
+        # every step is the sender's, except the last one when it pays out the receiver's currency
+        and ((e.to_currency == end and end in FIAT_HUBS) or venue_serves(e.via, start))
+        and (e.from_currency == start or e.from_currency in CRYPTO_HUBS)
+        and (e.to_currency == end or e.to_currency in CRYPTO_HUBS)
+    ]
 
 
 def build_graph(edges: list[Edge]) -> dict[str, list[Edge]]:
@@ -128,13 +151,15 @@ def _dijkstra(
         # K-shortest-paths: only prune exact duplicates (same currency, same
         # provider set, same step count). This lets different exchange combinations
         # through the same intermediate currency all get explored.
-        providers_key = frozenset(e.via for e in path)
-        state = (curr, providers_key)
+        path_vias = frozenset(e.via for e in path)
+        state = (curr, path_vias)
         if state in visited_states and visited_states[state] <= priority:
             continue
         visited_states[state] = priority
 
         if curr == end and path:
+            if is_dex(path[-1]):
+                continue  # a DEX leg must be followed by a venue that takes the token
             # Compound cost: 1 - product((1 - fee_i/100)) — per MRP spec
             product = 1.0
             for e in path:
@@ -147,11 +172,20 @@ def _dijkstra(
             continue
 
         for edge in graph.get(curr, []):
-            # Skip if this exchange was already used in the path (no circular routes)
-            if any(e.via == edge.via for e in path):
+            # Skip if this exchange was already used in the path (no circular routes).
+            # A set lookup instead of scanning the path for every edge (py-spy,
+            # 2026-11-07: this test and the frozenset above were ~31 % of CPU).
+            if edge.via in path_vias:
                 continue
-            new_amount = curr_amount * edge.exchange_rate * (1 - edge.fee_pct / 100)
+            # Nor back through a currency already held (USD > USDT > USDC > USDT ...).
+            if edge.to_currency == start or any(edge.to_currency == e.to_currency for e in path):
+                continue
+            if not hop_ok(path[-1] if path else None, edge):
+                continue
+            if not fits(edge, curr_amount):
+                continue
             new_priority = priority + (edge.fee_pct if optimize == "cost" else edge.estimated_minutes)
+            new_amount = curr_amount * edge.exchange_rate * (1 - edge.fee_pct / 100)
             tie_breaker += 1
             heapq.heappush(heap, (
                 new_priority,
@@ -172,6 +206,7 @@ def find_routes(
     amount: float,
     max_routes: int = 30,
     max_steps: int = 4,
+    extra: list[tuple[float, float, list[Edge]]] | None = None,
 ) -> list[tuple[float, float, list[Edge]]]:
     """
     Find diverse routes — collects ALL direct single-step routes, then uses
@@ -184,7 +219,7 @@ def find_routes(
     # 1. All direct routes (single-step, any provider) — ALL included, sorted by cost
     direct: list[tuple[float, float, list[Edge]]] = []
     for edge in graph.get(start, []):
-        if edge.to_currency == end:
+        if edge.to_currency == end and fits(edge, amount):
             received = amount * edge.exchange_rate * (1 - edge.fee_pct / 100)
             direct.append((edge.fee_pct, received, [edge]))
     direct.sort(key=lambda x: x[0])
@@ -204,6 +239,12 @@ def find_routes(
             seen.add(sig)
             merged.append((cost, received, path))
 
+    for cost, received, path in (extra or []):
+        sig = tuple((e.from_currency, e.to_currency, e.via) for e in path)
+        if sig not in seen:
+            seen.add(sig)
+            merged.append((cost, received, path))
+
     for cost, received, path in multi_step:
         if len(merged) >= max_routes:
             break
@@ -215,16 +256,113 @@ def find_routes(
     return merged
 
 
+def _offer(via: str) -> str:
+    """'saldo (CriptoYa)' and 'CriptoYa saldo (MXN)' are the same offer; any other name is its own."""
+    low = via.lower()
+    return "criptoya:" + re.sub(r"\(.*?\)|criptoya", "", low).strip() if "criptoya" in low else via
+
+
+def _amount_valid(edges: list[Edge], amount: float, start: str) -> list[Edge]:
+    """Edges leaving ``start`` that accept this amount, plus every other edge, order kept.
+
+    A later step is measured against what arrives at it, in its own currency, while routing."""
+    return [e for e in edges if e.from_currency != start or fits(e, amount)]
+
+
 def build_quote(
     edges: list[Edge],
     from_currency: str,
     to_currency: str,
     amount: float,
 ) -> QuoteResult:
-    # Filter by both min and max amount (max_amount=0 means unlimited)
-    valid_edges = [e for e in edges if amount >= e.min_amount and (e.max_amount == 0 or amount <= e.max_amount)]
-    graph = build_graph(routable_edges(valid_edges, from_currency, to_currency))
-    raw_routes = find_routes(graph, from_currency, to_currency, amount)
+    graph = build_graph(routable_edges(_amount_valid(edges, amount, from_currency), from_currency, to_currency))
+    return _quote_from_graph(graph, from_currency, to_currency, amount)
+
+
+def dex_routes(edges: list[Edge], start: str, end: str, amount: float, keep: int = 4) -> list[tuple[float, float, list[Edge]]]:
+    """Best route through each DEX leg: <= 2 venue steps in, the swap, <= 2 venue steps out.
+
+    A cheaper all-venue route usually wins the general search and would crowd every DEX route out, so
+    they are searched on their own. Amounts follow the same rule as every edge, rate * (1 - fee_pct/100):
+    for a DEX edge the rate is the quoted out/in (pool fee and price impact are inside it) and fee_pct is
+    network gas only, so nothing is counted twice. Only hops that hop_ok() allows are built, so each venue next to
+    the swap can really send or take that token on that chain.
+    """
+    dex = [e for e in edges if is_dex(e)]
+    if not dex:
+        return []
+    plain_edges = [e for e in edges if not is_dex(e)]
+    out = []
+    for d in dex:
+        # only venues that can send / take this token on this chain may sit next to the swap
+        g_in = build_graph([e for e in plain_edges if e.to_currency != d.from_currency or hop_ok(e, d)])
+        g_out = build_graph([e for e in plain_edges if e.from_currency != d.to_currency or hop_ok(d, e)])
+        pre = next((r for r in _dijkstra(g_in, start, d.from_currency, amount, max_routes=8, max_steps=2)
+                    if hop_ok(r[2][-1], d)), None)
+        if not pre or not fits(d, pre[1]):
+            continue
+        used = {e.via for e in pre[2]}
+        post = next((r for r in _dijkstra(g_out, d.to_currency, end, pre[1] * d.exchange_rate * (1 - d.fee_pct / 100), max_routes=8, max_steps=2)
+                     if hop_ok(d, r[2][0]) and not used & {e.via for e in r[2]}), None)
+        if not post:
+            continue
+        path = pre[2] + [d] + post[2]
+        if len({start, *(e.to_currency for e in path)}) <= len(path):
+            continue  # passes twice through one currency
+        # defensive: every neighbouring pair of the finished route must be allowed (chain support, no DEX first/last)
+        if not all(hop_ok(path[i - 1] if i else None, e) for i, e in enumerate(path)) or is_dex(path[-1]):
+            continue
+        received = amount
+        product = 1.0
+        for e in path:
+            received *= e.exchange_rate * (1 - e.fee_pct / 100)
+            product *= 1 - e.fee_pct / 100
+        out.append(((1 - product) * 100, received, path))
+    out.sort(key=lambda r: r[0])
+    return out[:keep]
+
+
+def most_received(allowed: list[Edge], start: str, end: str, amount: float, keep: int = 8,
+                  max_steps: int = 3) -> list[tuple[float, float, list[Edge]]]:
+    """The venue routes that deliver the most, found by the amount itself.
+
+    The general search explores by fee, and a venue's price is not in its fee: a route with a worse fee and a better
+    price was never reached, so the one called Cheapest could be beaten by another in the same data (2.6 % on
+    BRL to USD, 2026-12-28). Here each step keeps the ``keep`` best partial routes per currency, with no venue twice.
+    ``allowed`` is what executable_edges() let through: venues only, and only where they serve the sender."""
+    # No DEX leg enters here (they come from dex_routes), and hop_ok() only constrains DEX legs.
+    graph = build_graph([e for e in allowed if not is_dex(e)])
+    layer: dict[str, list[tuple[float, list[Edge]]]] = {start: [(amount, [])]}
+    done: list[tuple[float, list[Edge]]] = []
+    for _ in range(max_steps):
+        following: dict[str, list[tuple[float, list[Edge]]]] = {}
+        for curr, partials in layer.items():
+            for held, path in partials:
+                used = {e.via for e in path}
+                seen = {start} | {e.to_currency for e in path}
+                for e in graph.get(curr, []):
+                    if e.via in used or e.to_currency in seen or not fits(e, held):
+                        continue
+                    got = held * e.exchange_rate * (1 - e.fee_pct / 100)
+                    (done if e.to_currency == end else following.setdefault(e.to_currency, [])).append((got, path + [e]))
+        layer = {c: heapq.nlargest(keep, ps, key=lambda p: p[0]) for c, ps in following.items()}
+    out = []
+    for got, path in heapq.nlargest(keep, done, key=lambda p: p[0]):
+        product = 1.0
+        for e in path:
+            product *= 1 - e.fee_pct / 100
+        out.append(((1 - product) * 100, got, path))
+    return out
+
+
+def _quote_from_graph(
+    graph: dict[str, list[Edge]],
+    from_currency: str,
+    to_currency: str,
+    amount: float,
+    extra: list[tuple[float, float, list[Edge]]] | None = None,
+) -> QuoteResult:
+    raw_routes = find_routes(graph, from_currency, to_currency, amount, extra=extra)
 
     if not raw_routes:
         return QuoteResult(
@@ -281,7 +419,8 @@ def build_quote(
             total_cost_pct=round(total_cost, 2),
             total_time_minutes=total_minutes,
             you_send=amount,
-            they_receive=round(received, 2),
+            # crypto keeps 8 decimals (2 turned every small BTC amount into 0.01); fiat stays at 2
+            they_receive=round(received, 8 if to_currency in CRYPTO_HUBS and received < 100 else 2),
             they_receive_currency=to_currency,
             steps=steps,
         ))
@@ -305,39 +444,52 @@ def build_public_quote(
 
     CPU-bound: call it off the event loop.
     """
-    real_edges = [e for e in edges if not is_reference_provider(e.via)]
-    result = build_quote(edges, from_currency, to_currency, amount)
-    # Second pass without reference bridges: pure crypto multi-hop routes
-    # (Binance→Bitso etc.) get crowded out by cheaper reference paths in the first.
-    result_real = build_quote(real_edges, from_currency, to_currency, amount)
+    _raw, public, amount_range = build_raw_and_public_quote(edges, from_currency, to_currency, amount)
+    return public, amount_range
 
-    seen = set()
-    merged = []
-    for route in result.routes + result_real.routes:
-        signature = tuple((s.from_currency, s.to_currency, s.via) for s in route.steps)
-        if signature not in seen:
-            seen.add(signature)
-            merged.append(route)
 
-    routes = [
-        r for r in merged
-        if r.they_receive > 0 and not any(is_reference_provider(s.via) for s in r.steps)
-    ]
-    routes.sort(key=lambda r: r.total_cost_pct)
-    if routes:
-        routes[0].label = "Cheapest"
-        fastest = min(routes, key=lambda r: r.total_time_minutes)
-        if fastest != routes[0]:
-            fastest.label = "Fastest"
-        for i, route in enumerate(routes):
-            route.rank = i + 1
-            if route.label not in ("Cheapest", "Fastest"):
-                route.label = f"Option {i + 1}"
+def build_raw_and_public_quote(
+    edges: list[Edge],
+    from_currency: str,
+    to_currency: str,
+    amount: float,
+) -> tuple[QuoteResult, QuoteResult, tuple[float, float | None] | None]:
+    """build_quote() and build_public_quote() of the same input in one go.
+
+    The public quote's first pass *is* build_quote() of the same edges, so the
+    refresh, which needs both for every tracked corridor, routed it twice. The raw
+    result is copied before the public one relabels and filters its routes.
+    """
+    # Filter the full edge list once (amount, then hubs/endpoints) and derive both
+    # graphs from it. The filters keep order and commute with the reference-provider
+    # filter, so this equals two build_quote() calls without three full passes each.
+    valid = _amount_valid(edges, amount, from_currency)
+    routable = routable_edges(valid, from_currency, to_currency)
+    result = _quote_from_graph(build_graph(routable), from_currency, to_currency, amount)
+    raw = copy.deepcopy(result)
+    # What a person can do end to end: venues only, and a hop may pass through crypto
+    # hubs but never through a third fiat currency the sender does not hold.
+    execs = executable_edges(routable, from_currency, to_currency)
+    result = _quote_from_graph(build_graph(execs), from_currency, to_currency, amount,
+                               extra=dex_routes(execs, from_currency, to_currency, amount)
+                               + most_received(execs, from_currency, to_currency, amount))
+    routes = [r for r in result.routes if r.they_receive > 0]
+    # Same amount in, same currency out: the cheapest route is the one that delivers the most. The
+    # fee percentage alone cannot rank them, because some venues (CriptoYa) carry their fee inside the rate.
+    routes.sort(key=lambda r: (-r.they_receive, r.total_cost_pct))
+    # Two adapters read CriptoYa and name its venues differently: the same offer is one way to send, not two.
+    seen: set[tuple] = set()
+    routes = [r for r in routes if (k := tuple((_offer(s.via), s.to_currency) for s in r.steps)) not in seen and not seen.add(k)]
+    # Every label is written again: the ones that came in were given by fee, before this sort.
+    fastest = min(routes, key=lambda r: r.total_time_minutes, default=None)
+    for i, route in enumerate(routes):
+        route.rank = i + 1
+        route.label = "Cheapest" if i == 0 else "Fastest" if route is fastest else f"Option {i + 1}"
     result.routes = routes
 
-    valid = [e for e in edges if amount >= e.min_amount and (e.max_amount == 0 or amount <= e.max_amount)]
     amount_range = None
     if valid:
-        positive_maxes = [e.max_amount for e in valid if e.max_amount > 0]
-        amount_range = (min(e.min_amount for e in valid), max(positive_maxes) if positive_maxes else None)
-    return result, amount_range
+        first = [e for e in valid if e.from_currency == from_currency] or valid
+        no_max = any(e.max_amount in (0, UNSET_MAX) for e in first)
+        amount_range = (min(e.min_amount for e in first), None if no_max else max(e.max_amount for e in first))
+    return raw, result, amount_range

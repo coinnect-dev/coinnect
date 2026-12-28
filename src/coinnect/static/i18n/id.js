@@ -32,7 +32,7 @@ I18N['id']={
   sponsor_gh:'❤️ Sponsor di GitHub',buy_coffee:'☕ Traktir kopi',read_wp:'📄 Baca makalah',
   view_gh:'Lihat di GitHub →',
   open_source:'Protokol terbuka · Lisensi MIT · Memetakan jalur uang di internet',
-  footer_rates:'Kurs diperbarui setiap 3 menit',footer_nofunds:'Coinnect tidak pernah menyimpan dana Anda',
+  footer_rates:'Kurs diperbarui setiap 5 menit',footer_nofunds:'Coinnect tidak pernah menyimpan dana Anda',
   footer_notrack:'Nonaktifkan pelacakan',footer_disclaimer:'Penafian',cookie_understood:'Mengerti',
   cookie_text:'Kami menggunakan Google Analytics untuk memahami cara orang menggunakan Coinnect. Tidak ada data pribadi yang dijual.',
   cookie_decline:'Tolak analitik',cookie_accept:'Terima',
@@ -60,7 +60,7 @@ I18N['id']={
   miguel_ps:'P.S. — Saya juga ingin sekali terlibat dalam proyek kehutanan. Saya benar-benar mencintai alam. Jika kamu punya lahan yang ingin dihijaukan, hubungi saya. 🌱',
   step_convert:'Konversi {from} ke {to} melalui {via}',step_you_give:'Anda kirim: {amount} {currency}',step_you_get:'Anda terima: ≈{amount} {currency}',step_fee:'Biaya: {fee}%',step_time:'Waktu: ≈{time}',
   ds_title:'30+ sumber data',ds_sub:'Setiap pencarian memeriksa semua sumber. Tanpa komisi afiliasi, tanpa margin tersembunyi.',
-  badge_live:'KURS LANGSUNG',badge_live_desc:'API bursa, diperbarui ~3 menit',
+  badge_live:'KURS LANGSUNG',badge_live_desc:'API bursa, diperbarui ~5 menit',
   badge_official:'RESMI',badge_official_desc:'Kurs bank sentral / negara',
   badge_reference:'REFERENSI',badge_reference_desc:'Agregator data pasar',
   badge_estimated:'ESTIMASI',badge_estimated_desc:'Tabel biaya yang dipublikasikan',
@@ -74,4 +74,5 @@ I18N['id']={
   step_narrative_send:'Kirim',step_narrative_then:'Lalu serahkan',step_narrative_finally:'Terakhir, kirim',
   step_narrative_receive:'menerima',step_narrative_in:'dalam',step_by_step:'Langkah demi langkah',
   key_error_rate:'Terlalu banyak kunci dibuat dari koneksi Anda. Coba lagi dalam satu jam.',key_error_net:'Tidak dapat menghubungi server. Periksa koneksi Anda dan coba lagi.',
+  nav_about:"Tentang",back_app:"← Kembali ke app",cta_quote:"Coba kuotasi langsung",cta_x402:"Bayar per panggilan dengan x402",page_en_only:"Halaman ini berbahasa Inggris. Menu dan tombol mengikuti bahasa yang kamu pilih.",
 };

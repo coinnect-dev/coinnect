@@ -6,8 +6,8 @@ Each corridor has titles/descriptions in the relevant local languages.
 # Map: corridor -> {lang_code: {title, description}}
 CORRIDOR_SEO = {
     "USD-MXN": {
-        "en": {"title": "Send USD to MXN — Cheapest Routes Today", "desc": "Compare 20+ providers to send money from USA to Mexico. Real-time rates, no fees."},
-        "es": {"title": "Enviar dólares a México — Las rutas más baratas hoy", "desc": "Compara 20+ proveedores para enviar dinero de EE.UU. a México. Tasas en tiempo real, sin comisiones."},
+        "en": {"title": "Send USD to MXN — Cheapest Routes Today", "desc": "Compare providers to send money from USA to Mexico: live exchange and central-bank rates, plus remittance services estimated from published fees."},
+        "es": {"title": "Enviar dólares a México — Las rutas más baratas hoy", "desc": "Compara proveedores (tasas en vivo de exchanges y bancos centrales, más remesas estimadas con tarifas publicadas) para enviar dinero de EE.UU. a México. Sin comisiones ocultas."},
     },
     "USD-INR": {
         "en": {"title": "Send USD to INR — Cheapest Routes Today", "desc": "Compare providers to send money from USA to India."},
@@ -194,8 +194,8 @@ COUNTRY_SEO = {
         "desc_en": "Compare providers to send money from South Africa.", "desc_local": "Compare providers to send money from South Africa."},
     "paraguay": {"name": "Paraguay", "flag": "🇵🇾", "currencies": ["PYG"], "lang": "es",
         "title_en": "Send Money to Paraguay — Best Rates", "title_local": "Enviar dinero a Paraguay — Mejores tasas",
-        "desc_en": "Compare the cheapest ways to send money to Paraguay. Real-time rates from 30+ providers.", "desc_local": "Compara las formas más baratas de enviar dinero a Paraguay. Tasas en tiempo real de 30+ proveedores."},
+        "desc_en": "Compare the cheapest ways to send money to Paraguay. Live exchange, P2P and central-bank rates, plus remittance services estimated from published fees.", "desc_local": "Compara las formas más baratas de enviar dinero a Paraguay. Tasas de exchanges, P2P y bancos centrales en vivo, más servicios de remesas estimados con tarifas publicadas."},
     "uruguay": {"name": "Uruguay", "flag": "🇺🇾", "currencies": ["UYU"], "lang": "es",
         "title_en": "Send Money to Uruguay — Best Rates", "title_local": "Enviar dinero a Uruguay — Mejores tasas",
-        "desc_en": "Compare the cheapest ways to send money to Uruguay. Real-time rates from 30+ providers.", "desc_local": "Compara las formas más baratas de enviar dinero a Uruguay. Tasas en tiempo real de 30+ proveedores."},
+        "desc_en": "Compare the cheapest ways to send money to Uruguay. Live exchange, P2P and central-bank rates, plus remittance services estimated from published fees.", "desc_local": "Compara las formas más baratas de enviar dinero a Uruguay. Tasas de exchanges, P2P y bancos centrales en vivo, más servicios de remesas estimados con tarifas publicadas."},
 }

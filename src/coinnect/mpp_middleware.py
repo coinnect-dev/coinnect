@@ -161,8 +161,9 @@ class MPPMiddleware(BaseHTTPMiddleware):
         if request.url.path not in PAID_ROUTES:
             return await call_next(request)
 
-        if not (self._tempo_server or self._stripe_server):
-            return await call_next(request)
+        # No payment rail live (today's state in production): the quota still ends in 402, never in a bare 429, so agents can tell
+        # "quota" from "outage" and read how to get a key or ask for more. Nothing is charged (3-dec-2026, ceiba data protection).
+        rails_live = bool(self._tempo_server or self._stripe_server)
 
         auth = request.headers.get("Authorization")
 
@@ -197,7 +198,11 @@ class MPPMiddleware(BaseHTTPMiddleware):
 
         response = await call_next(request)
 
-        if response.status_code == 429:
+        if response.status_code == 429 and not rails_live:
+            reason = response.headers.get("X-RateLimit-Reason", "")
+            if reason in ("daily_limit", "hourly_limit"):
+                return _quota_402(response)
+        if response.status_code == 429 and rails_live:
             try:
                 challenges = await self._build_challenges()
                 if challenges:
@@ -219,3 +224,29 @@ class MPPMiddleware(BaseHTTPMiddleware):
                 logger.warning(f"mpp: failed to build 402 challenges — {e}")
 
         return response
+
+
+def _quota_402(limited: Response) -> Response:
+    """The free quota ran out and no payment rail is live: 402 with a machine-readable body, nothing is charged."""
+    import json
+
+    tier = limited.headers.get("X-RateLimit-Tier", "anonymous")
+    body = {
+        "error": "payment_required",
+        "reason": limited.headers.get("X-RateLimit-Reason", "limit_reached"),
+        "tier": tier,
+        "detail": "Free quota used up. Get a free key (1,000/day, no sign-up) or write to the contact for more. Nothing is charged today.",
+        "free_key": {"method": "POST", "url": "https://coinnect.bot/v1/keys", "use": "X-Api-Key: <key>", "quota": {"per_day": 1000, "per_hour": 100}},
+        "payment": {"status": "not_charging_yet", "accepts": [], "note": "No payment rail (MPP / x402) is live; paid plans are not open yet."},
+        "contact": "hola@koalabs.ai",
+        "terms": "https://coinnect.bot/terms",
+        "retry_after": int(limited.headers.get("Retry-After", "0") or 0),
+    }
+    headers = {
+        "Retry-After": limited.headers.get("Retry-After", "3600"),
+        "X-Payment-Status": "rails-not-live",
+        "X-RateLimit-Reason": body["reason"],
+        "X-RateLimit-Tier": tier,
+        "WWW-Authenticate": 'Key realm="coinnect.bot", token_url="https://coinnect.bot/v1/keys"',
+    }
+    return Response(status_code=402, content=json.dumps(body), media_type="application/json", headers=headers)

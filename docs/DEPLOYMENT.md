@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Python 3.11+
+- Python 3.12+
 - Linux (systemd)
 - Port 8100 (or any, behind a reverse proxy)
 - Outbound HTTPS to exchange APIs

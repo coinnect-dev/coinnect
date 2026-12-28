@@ -32,7 +32,7 @@ I18N['th']={
   sponsor_gh:'❤️ สนับสนุนบน GitHub',buy_coffee:'☕ เลี้ยงกาแฟ',read_wp:'📄 อ่านเอกสารสีขาว',
   view_gh:'ดูบน GitHub →',
   open_source:'โปรโตคอลเปิด · ใบอนุญาต MIT · แผนที่เส้นทางเงินบนอินเทอร์เน็ต',
-  footer_rates:'อัตราอัปเดตทุก 3 นาที',footer_nofunds:'Coinnect ไม่เคยเก็บเงินของคุณ',
+  footer_rates:'อัตราอัปเดตทุก 5 นาที',footer_nofunds:'Coinnect ไม่เคยเก็บเงินของคุณ',
   footer_notrack:'ปิดการติดตาม',footer_disclaimer:'ข้อจำกัดความรับผิดชอบ',cookie_understood:'เข้าใจแล้ว',
   cookie_text:'เราใช้ Google Analytics เพื่อทำความเข้าใจว่าผู้คนใช้ Coinnect อย่างไร ไม่มีการขายข้อมูลส่วนตัว',
   cookie_decline:'ปฏิเสธการวิเคราะห์',cookie_accept:'ยอมรับ',
@@ -60,7 +60,7 @@ I18N['th']={
   miguel_ps:'P.S. — ฉันอยากมีส่วนร่วมในโครงการด้านป่าไม้ด้วย ฉันรักธรรมชาติอย่างจริงใจ ถ้าคุณมีที่ดินที่อยากปลูกต้นไม้ใหม่ ติดต่อมาได้เลย 🌱',
   step_convert:'แปลง {from} เป็น {to} ผ่าน {via}',step_you_give:'คุณส่ง: {amount} {currency}',step_you_get:'คุณได้รับ: ≈{amount} {currency}',step_fee:'ค่าธรรมเนียม: {fee}%',step_time:'เวลา: ≈{time}',
   ds_title:'แหล่งข้อมูล 30+ แห่ง',ds_sub:'ทุกการค้นหาตรวจสอบแหล่งข้อมูลทั้งหมด ไม่มีค่าคอมมิชชันพันธมิตร ไม่มีส่วนต่างแอบแฝง',
-  badge_live:'อัตราสด',badge_live_desc:'API ของตลาดแลกเปลี่ยน อัปเดตทุก ~3 นาที',
+  badge_live:'อัตราสด',badge_live_desc:'API ของตลาดแลกเปลี่ยน อัปเดตทุก ~5 นาที',
   badge_official:'ทางการ',badge_official_desc:'อัตราธนาคารกลาง / ประเทศ',
   badge_reference:'อ้างอิง',badge_reference_desc:'ตัวรวบรวมข้อมูลตลาด',
   badge_estimated:'ประมาณการ',badge_estimated_desc:'ตารางค่าธรรมเนียมที่เผยแพร่',
@@ -74,4 +74,5 @@ I18N['th']={
   step_narrative_send:'ส่ง',step_narrative_then:'จากนั้นมอบ',step_narrative_finally:'สุดท้าย ส่ง',
   step_narrative_receive:'รับ',step_narrative_in:'เป็น',step_by_step:'ทีละขั้นตอน',
   key_error_rate:'สร้างคีย์จากการเชื่อมต่อของคุณมากเกินไป โปรดลองอีกครั้งในอีกหนึ่งชั่วโมง',key_error_net:'ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง',
+  nav_about:"เกี่ยวกับ",back_app:"← กลับไปที่แอป",cta_quote:"ลองดูราคาแบบสด",cta_x402:"จ่ายต่อการเรียกด้วย x402",page_en_only:"หน้านี้เป็นภาษาอังกฤษ เมนูและปุ่มจะเป็นภาษาที่คุณเลือก",
 };
