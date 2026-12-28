@@ -256,6 +256,8 @@ def get_provider_history(from_currency: str, to_currency: str, minutes_back: int
 
 def get_snapshot_by_id(snapshot_id: int) -> dict | None:
     """Return a single snapshot row including full routes_json."""
+    if not 0 < snapshot_id < 2**63:  # SQLite cannot hold it, so it does not exist
+        return None
     conn = _connect()
     try:
         row = conn.execute(

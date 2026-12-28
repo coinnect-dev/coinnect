@@ -262,18 +262,19 @@ def _offer(via: str) -> str:
     return "criptoya:" + re.sub(r"\(.*?\)|criptoya", "", low).strip() if "criptoya" in low else via
 
 
-# A route has to deliver at least this much more to go before one with fewer steps: every extra
-# step is one more account, one more transfer and more time for the price to move.
-WORTH_A_STEP = 0.001
+# What each extra step has to add before its route goes first. Every step on another venue means one more
+# withdrawal and one more network fee, and neither is in our figures: about 1 to 2 USDT, which on 500 is
+# 0.2 to 0.4 %. A gain below that is not a real gain (EUR to MXN through BTC, +0.13 %, 2026-12-28).
+WORTH_A_STEP = 0.003
 
 
 def _simpler_first(routes: list[Route]) -> list[Route]:
-    """Most received first, except that a gain under 0.1 % never goes before a route with fewer steps."""
+    """Most received first, except that a route goes before a simpler one only when it adds WORTH_A_STEP for each extra step."""
     left, out = sorted(routes, key=lambda r: -r.they_receive), []
     while left:
         pick = left[0]
-        while simpler := next((r for r in left if len(r.steps) < len(pick.steps)
-                               and r.they_receive * (1 + WORTH_A_STEP) > pick.they_receive), None):
+        while simpler := next((r for r in left if (extra := len(pick.steps) - len(r.steps)) > 0
+                               and r.they_receive * (1 + WORTH_A_STEP * extra) > pick.they_receive), None):
             pick = simpler
         left.remove(pick)
         out.append(pick)

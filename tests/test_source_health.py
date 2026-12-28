@@ -55,12 +55,14 @@ def test_old_answer_served_from_cache_is_a_failure():
     assert cycle.outcomes == {"VALR": "stale_cache", "Buda": None}
 
 
-def test_raising_adapter_is_counted_without_its_message():
+def test_raising_adapter_is_counted_without_its_message(caplog):
     async def boom():
         raise ValueError("https://x.test/?token=abc")
 
-    with pytest.raises(ValueError):
-        asyncio.run(source_health.Cycle().watch("Wise", boom()))
+    cycle = source_health.Cycle()
+    assert asyncio.run(cycle.watch("Wise", boom())) == []  # and the other sources go on
+    cycle.save()
+    assert "abc" not in caplog.text
     assert by_name(source_health.report())["Wise"]["reason"] == "error:ValueError"
 
 

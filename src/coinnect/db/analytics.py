@@ -5,6 +5,7 @@ search_log      → every /v1/quote call (for human + bot usage stats)
 provider_config → enable/disable individual providers from the backoffice
 suggestions     → community-submitted provider suggestions
 suggestion_votes→ one vote per device fingerprint per suggestion
+rate_reports    → what visitors say about a price (confirm | different); only read by people, never by the engine
 """
 
 import logging
@@ -106,7 +107,27 @@ def init_analytics_db() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_quests_status ON quests(status);
         """)
+        _extend_rate_reports(conn)
     logger.info("Analytics DB tables ready")
+
+
+# columns added on 28-dec-2026 for the price check of the home page; older rows keep NULL
+_RATE_REPORT_COLUMNS = {
+    "verdict": "TEXT", "shown_amount": "REAL", "shown_for": "REAL", "received_amount": "REAL", "fee_amount": "REAL",
+    "route": "TEXT", "quoted_at": "TEXT", "note": "TEXT",
+}
+
+
+def _extend_rate_reports(conn: sqlite3.Connection) -> None:
+    have = {r["name"] for r in conn.execute("PRAGMA table_info(rate_reports)")}
+    for name, kind in _RATE_REPORT_COLUMNS.items():
+        if name not in have:
+            conn.execute(f"ALTER TABLE rate_reports ADD COLUMN {name} {kind}")
+    conn.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_rate_reports_confirm
+            ON rate_reports(fingerprint, from_currency, to_currency, route, substr(ts, 1, 10))
+            WHERE verdict = 'confirm'
+    """)
 
 
 # ── Search logging ──────────────────────────────────────────────────────────
@@ -273,6 +294,8 @@ def create_suggestion(name: str, url: str | None, note: str | None, fingerprint:
 def upvote_suggestion(suggestion_id: int, fingerprint: str) -> dict:
     now = datetime.now(UTC).isoformat()
     with _connect() as conn:
+        if not conn.execute("SELECT 1 FROM suggestions WHERE id=?", (suggestion_id,)).fetchone():
+            return {"error": "not_found"}
         # Check already voted
         existing = conn.execute(
             "SELECT 1 FROM suggestion_votes WHERE suggestion_id=? AND fingerprint=?",
@@ -323,25 +346,26 @@ def save_rate_report(
     source: str = "web",
     fingerprint: str | None = None,
     api_key: str | None = None,
-) -> int:
-    """Save a community-reported rate observation. Returns the report id."""
+    **extra,
+) -> int | None:
+    """Save a community-reported rate observation. Returns its id, or None when this visitor already
+    confirmed this route today. A failed write raises sqlite3.Error: the caller must not say thanks.
+
+    ``extra`` takes the columns of _RATE_REPORT_COLUMNS.
+    """
+    if unknown := set(extra) - set(_RATE_REPORT_COLUMNS):
+        raise TypeError(f"unknown rate report fields: {sorted(unknown)}")
     now = datetime.now(UTC).isoformat()
-    try:
-        with _connect() as conn:
-            cur = conn.execute("""
-                INSERT INTO rate_reports
-                    (ts, from_currency, to_currency, provider, reported_rate,
-                     reported_fee_pct, amount, source, fingerprint, api_key_prefix, created_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)
-            """, (
-                now, from_c.upper(), to_c.upper(), provider, rate,
-                fee_pct, amount, source, fingerprint,
-                (api_key[:8] if api_key else None), now,
-            ))
-            return cur.lastrowid
-    except Exception as e:
-        logger.debug(f"rate_report insert failed: {e}")
-        return 0
+    row = {
+        "ts": now, "from_currency": from_c.upper(), "to_currency": to_c.upper(), "provider": provider,
+        "reported_rate": rate, "reported_fee_pct": fee_pct, "amount": amount, "source": source,
+        "fingerprint": fingerprint, "api_key_prefix": api_key[:8] if api_key else None, "created_at": now, **extra,
+    }
+    skip = " ON CONFLICT DO NOTHING" if extra.get("verdict") == "confirm" else ""
+    with _connect() as conn:
+        cur = conn.execute(
+            f"INSERT INTO rate_reports ({', '.join(row)}) VALUES ({', '.join('?' * len(row))}){skip}", tuple(row.values()))
+        return cur.lastrowid if cur.rowcount else None
 
 
 def get_rate_reports(
@@ -464,15 +488,18 @@ def claim_quest(quest_id: int, report_id: int, claimer: str) -> bool:
     now = datetime.now(UTC).isoformat()
     with _connect() as conn:
         row = conn.execute(
-            "SELECT id FROM quests WHERE id=? AND status='open'", (quest_id,)
+            """SELECT 1 FROM quests q JOIN rate_reports r ON r.id=?
+               WHERE q.id=? AND r.from_currency=q.from_currency AND r.to_currency=q.to_currency
+                 AND lower(r.provider)=lower(q.provider) AND r.ts >= q.created_at
+                 AND NOT EXISTS (SELECT 1 FROM quests c WHERE c.report_id=r.id)""", (report_id, quest_id)
         ).fetchone()
         if not row:
             return False
-        conn.execute("""
+        # the status is checked by the write itself, so two claims at once cannot both win
+        return conn.execute("""
             UPDATE quests SET status='claimed', claimed_by=?, claimed_at=?, report_id=?
-            WHERE id=?
-        """, (claimer, now, report_id, quest_id))
-        return True
+            WHERE id=? AND status='open'
+        """, (claimer, now, report_id, quest_id)).rowcount == 1
 
 
 def save_contributor(name: str, type: str, url: str | None, corridors: list[str] | None,

@@ -83,9 +83,9 @@ def test_unconfirmed_access_and_one_size_prices_are_said_in_every_language():
             assert found and all(h in text for _, text in found for h in holes), (key, txt[:60])
 
 
-def test_a_corridor_with_an_empty_tab_shows_the_other_one():
+def test_a_corridor_with_an_empty_tab_shows_all():
     """On the crypto tab, going to a corridor with only apps left no route chosen and the page broke."""
-    assert "if (st.filter !== 'all' && !listFor(p).length) st.filter = p.tr.length ? 'transfer' : 'crypto';" in JS
+    assert "if (!listFor(p).length) st.filter = 'all';" in JS
 
 
 @node
@@ -102,3 +102,12 @@ def test_the_api_order_is_kept_and_badges_sit_on_the_real_maximum_and_minimum():
     assert out[0] == [[1000, 1000.2, 990], [[1000, "map_fewer"], [1000.2, "best_flag"], [990, "map_fast"]], False]
     assert out[1] == [[1000.2, 1000, 990], [[1000.2, "best_flag"], [990, "map_fast"]], True]
     assert out[2][1] == [[1000.2, "best_flag"], [1000, "map_fast"]]      # same number of steps: no "Fewer steps"
+
+
+@node
+def test_all_never_hides_one_kind_behind_show_all():
+    fn = JS[JS.index("  function firstRows(list)"):JS.index("  function listFor(p)")]
+    out = run(fn + """
+      var L=function(s){return s.split('').map(function(k,i){return {i:i,kind:k==='c'?'crypto':'transfer'}})}, ids=function(s){return firstRows(L(s)).map(function(r){return r.i})};
+      console.log(JSON.stringify([ids('ccccccccta'), ids('tttttttc'), ids('cctccccc'), ids('cccccccc'), ids('ct')]));""")
+    assert out == [[0, 1, 2, 3, 4, 8], [0, 1, 2, 3, 4, 7], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5], [0, 1]]

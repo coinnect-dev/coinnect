@@ -26,6 +26,12 @@ def _p2p(request):
     (da.get_gemini_edges, da._gemini_cache, BOOK, "BTC", "USD"),
     (da.get_bitflyer_edges, da._bitflyer_cache, {"best_bid": BID, "best_ask": ASK}, "BTC", "JPY"),
     (da.get_independentreserve_edges, da._independentreserve_cache, {"CurrentHighestBidPrice": BID, "CurrentLowestOfferPrice": ASK}, "BTC", "AUD"),
+    (da.get_bitso_edges, da._bitso_cache, {"payload": [{"book": "usdt_mxn", "last": 101, **BOOK}]}, "USDT", "MXN"),
+    (da.get_buda_edges, da._buda_cache, {"ticker": {"last_price": ["101", "COP"], "max_bid": [str(BID), "COP"], "min_ask": [str(ASK), "COP"]}}, "USDC", "COP"),
+    (da.get_valr_edges, da._valr_cache, [{"currencyPair": "USDTZAR", "lastTradedPrice": "101", "bidPrice": str(BID), "askPrice": str(ASK)}], "USDT", "ZAR"),
+    (da.get_coindcx_edges, da._coindcx_cache, [{"market": "USDTINR", "last_price": "101", "bid": str(BID), "ask": str(ASK)}], "USDT", "INR"),
+    (da.get_wazirx_edges, da._wazirx_cache, [{"symbol": "usdtinr", "lastPrice": "101", "bidPrice": str(BID), "askPrice": str(ASK)}], "USDT", "INR"),
+    (da.get_bithumb_edges, da._bithumb_cache, {"data": {"USDT": {"bids": [{"price": str(BID)}], "asks": [{"price": str(ASK)}]}}}, "USDT", "KRW"),
     (da.get_binance_p2p_edges, da._binance_p2p_cache, _p2p, "USDT", "MXN"),
 ])
 def test_sell_at_bid_and_buy_at_ask(monkeypatch, fetch, cache, payload, base, quote):
@@ -55,3 +61,8 @@ def _check(edges, base, quote):
     assert rate[(base, quote)] == BID
     if (quote, base) in rate:
         assert rate[(quote, base)] == pytest.approx(1 / ASK)      # there and back never earns
+
+
+@pytest.mark.parametrize("bid,ask", [(None, 103), (100, None), (0, 103), ("x", 103), (103, 100)])
+def test_no_price_without_both_sides(bid, ask):
+    assert da._two_sided("Bitso", "USDT", "MXN", bid, ask, 0.78, 15, "Bitso") == []

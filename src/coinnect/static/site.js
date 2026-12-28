@@ -6,7 +6,7 @@
       meta_title: 'Coinnect: the free open map for global money', meta_desc: 'Compare what arrives before you send money abroad. Free, no affiliate fees.',
       nav_compare: 'Compare', nav_sources: 'Sources', nav_method: 'Method', nav_api: 'API',
       h1: 'See <em>how much arrives</em> before you send money abroad',
-      sub: 'Coinnect compares money transfer apps, banks and, on their own tab, crypto routes. Free, no commissions from anyone, and every number says where it comes from.',
+      sub: 'Coinnect compares money transfer apps, banks and crypto routes. Free, no commissions from anyone, and every number says where it comes from.',
       corridor: 'Corridor', from: 'From', to: 'To', amount: 'Amount', swap: 'Swap currencies',
       find: 'Find a corridor', find_ph: 'Country or currency: mexico, nigeria, brl',
       snap: 'Market rate: the median of every fresh reference source, listed under the answer, including <a href="https://www.exchangerate-api.com" rel="noopener">Exchange Rate API</a>. Quotes refresh every 5 minutes.',
@@ -51,6 +51,8 @@
       cached_other: 'No search left for {amt} {from}: showing the answer for {camt} {from} from {time}.',
       retry: 'Try again',
       empty_title: 'No route found yet for {from} to {to}', empty_body: 'Coinnect does not cover this pair yet. These pairs have routes:',
+      same_cur: 'Pick two different currencies.',
+      kind_app: 'App or bank', kind_cr: 'Crypto', acc_row: 'Check that each platform accepts customers in your country.', pc_ok: 'Price is right', pc_diff: 'I got a different price', pc_anon: 'Anonymous. A person reviews it before it changes any estimate.', pc_got: 'What arrived', pc_sent: 'What you sent', pc_fee: 'Fee on top (optional)', pc_note: 'Note (optional)', pc_send: 'Send report', pc_cancel: 'Cancel', pc_thanks: 'Thank you. Your report is saved.', pc_err: 'It was not saved. Try again.', pc_lim: 'Too many reports from your connection. Try again in an hour.', pc_bad: 'Check the numbers: they must be more than zero.', pc_far: 'That is more than 10 times away from the price shown. Check the numbers.',
       map_h: 'Your money’s GPS', map_sub: '{n} known ways from {from} to {to}. Tap a line to choose it.', map_aria: 'Route map from {from} to {to}. Use the arrow keys to change route.', map_fast: 'Fastest', map_fewer: 'Fewer steps', hop_1: '1 step', hop_n: '{n} steps', map_fees: 'before some fees', miss: 'Not counted in this figure: {list}.', fee_dep: 'bank deposit fee', fee_wd: 'bank withdrawal fee', fee_net: 'network fee', fee_trade: 'trading fee', acc_note: 'Check that {venue} accepts customers in your country.', q_for: 'Indicative price: it was asked for {n} {cur}.', s_indic: 'Indicative', time_note: 'The minutes do not include your bank’s deposit or withdrawal, which can take days.', map_prev: 'Previous route', map_next: 'Next route', map_cloud: 'Digital money: no country', map_none: 'No route to draw from {from} to {to} yet.', map_off: '{code} is not on the map yet, so the route is drawn as a diagram.',
       bad_amount: 'Enter an amount above zero.',
       method_h: 'How we calculate',
@@ -92,7 +94,7 @@
       meta_title: 'Coinnect: el mapa abierto y gratuito del dinero global', meta_desc: 'Compara cuánto llega antes de mandar dinero a otro país. Gratis, sin comisiones de afiliados.',
       nav_compare: 'Comparar', nav_sources: 'Fuentes', nav_method: 'Método', nav_api: 'API',
       h1: 'Mira <em>cuánto llega</em> antes de mandar dinero a otro país',
-      sub: 'Coinnect compara apps de envío de dinero, bancos y, en su propia pestaña, rutas cripto. Gratis, sin comisiones de nadie, y cada número dice de dónde sale.',
+      sub: 'Coinnect compara apps de envío de dinero, bancos y rutas cripto. Gratis, sin comisiones de nadie, y cada número dice de dónde sale.',
       corridor: 'Corredor', from: 'Desde', to: 'Hacia', amount: 'Monto', swap: 'Invertir monedas',
       find: 'Buscar un corredor', find_ph: 'País o moneda: méxico, nigeria, brl',
       snap: 'Tipo de mercado: la mediana de todas las fuentes de referencia recientes, listadas bajo la respuesta, incluida <a href="https://www.exchangerate-api.com" rel="noopener">Exchange Rate API</a>. Las cotizaciones se actualizan cada 5 minutos.',
@@ -137,6 +139,8 @@
       cached_other: 'No quedan búsquedas para {amt} {from}: mostramos la respuesta para {camt} {from} de las {time}.',
       retry: 'Intentar de nuevo',
       empty_title: 'Aún no hay ruta de {from} a {to}', empty_body: 'Coinnect todavía no cubre este par. Estos pares sí tienen rutas:',
+      same_cur: 'Elige dos monedas distintas.',
+      kind_app: 'App o banco', kind_cr: 'Cripto', acc_row: 'Revisa que cada plataforma acepte clientes de tu país.', pc_ok: 'El precio es correcto', pc_diff: 'Me dieron otro precio', pc_anon: 'Es anónimo. Una persona lo revisa antes de que cambie cualquier estimación.', pc_got: 'Lo que llegó', pc_sent: 'Lo que enviaste', pc_fee: 'Comisión aparte (opcional)', pc_note: 'Nota (opcional)', pc_send: 'Enviar reporte', pc_cancel: 'Cancelar', pc_thanks: 'Gracias. Tu reporte quedó guardado.', pc_err: 'No se guardó. Inténtalo de nuevo.', pc_lim: 'Demasiados reportes desde tu conexión. Inténtalo en una hora.', pc_bad: 'Revisa los números: deben ser mayores que cero.', pc_far: 'Está a más de 10 veces del precio mostrado. Revisa los números.',
       map_h: 'El GPS de tu dinero', map_sub: '{n} caminos conocidos de {from} a {to}. Toca una línea para elegirla.', map_aria: 'Mapa de rutas de {from} a {to}. Usa las flechas del teclado para cambiar de ruta.', map_fast: 'Más rápida', map_fewer: 'Menos pasos', hop_1: '1 paso', hop_n: '{n} pasos', map_fees: 'antes de algunas comisiones', miss: 'No se cuenta en esta cifra: {list}.', fee_dep: 'comisión por depósito bancario', fee_wd: 'comisión por retiro bancario', fee_net: 'comisión de red', fee_trade: 'comisión de compraventa', acc_note: 'Revisa que {venue} acepte clientes en tu país.', q_for: 'Precio indicativo: se consultó para {n} {cur}.', s_indic: 'Indicativo', time_note: 'Los minutos no incluyen el depósito ni el retiro en tu banco, que pueden tardar días.', map_prev: 'Ruta anterior', map_next: 'Ruta siguiente', map_cloud: 'Dinero digital: sin país', map_none: 'Aún no hay ruta que dibujar de {from} a {to}.', map_off: '{code} todavía no está en el mapa; la ruta va como diagrama.',
       bad_amount: 'Escribe un monto mayor que cero.',
       method_h: 'Cómo calculamos',
@@ -183,7 +187,7 @@
   var CODES = LANGS.map(function (l) { return l[0]; });
   var RTL = { ar: 1, ur: 1 };
   var LOCALE = { 'es': 'es-MX', 'pt': 'pt-BR' };
-  var SITE_V = '2026.12.24.1';
+  var SITE_V = '2026.12.28.2';
   function pick(code) {
     if (!code) return null; code = String(code);
     if (CODES.indexOf(code) >= 0) return code;

@@ -12,7 +12,7 @@ import time
 from collections import defaultdict
 from fastapi import APIRouter, HTTPException, Header, Query, Request
 from coinnect.net import client_ip as _get_client_ip
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -218,13 +218,13 @@ def _check_ip_rate(ip: str, limit: int) -> bool:
 
 class SuggestionCreate(BaseModel):
     name: str
-    url: str | None = None
-    note: str | None = None
-    fingerprint: str
+    url: str | None = Field(None, max_length=300)
+    note: str | None = Field(None, max_length=500)
+    fingerprint: str = Field(max_length=128)
 
 
 class UpvoteBody(BaseModel):
-    fingerprint: str
+    fingerprint: str = Field(max_length=128)
 
 
 @suggest_router.get("")
@@ -263,6 +263,8 @@ async def upvote_suggestion(sid: int, body: UpvoteBody, request: Request):
         raise HTTPException(429, "Too many votes — try again later")
     from coinnect.db.analytics import upvote_suggestion
     result = upvote_suggestion(sid, body.fingerprint)
+    if result.get("error") == "not_found":
+        raise HTTPException(404, "No suggestion with that id")
     if "error" in result:
         raise HTTPException(409, result["error"])
     return result

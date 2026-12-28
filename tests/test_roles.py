@@ -91,7 +91,7 @@ def test_matrix_both_directions_only_executable_steps(pair):
         if q.routes:
             most = max(r.they_receive for r in q.routes)
             assert [r.they_receive for r in q.routes if r.label == "Cheapest"] == [most]
-            assert q.routes[0].they_receive * 1.001 > most * 0.999      # first: the most, or a simpler one next to it
+            assert q.routes[0].they_receive * 1.01 > most      # first: the most, or a simpler one next to it
 
 
 def test_cheapest_is_the_route_that_delivers_the_most():

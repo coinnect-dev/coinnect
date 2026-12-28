@@ -1,17 +1,17 @@
 // Coinnect — Service Worker
 // Cache-first for static assets, network-first for API, offline fallback
 
-const CACHE_NAME = 'coinnect-v7';
-const STATIC_CACHE = 'coinnect-static-v7';
+const CACHE_NAME = 'coinnect-v8';
+const STATIC_CACHE = 'coinnect-static-v8';
 
 const PRECACHE_URLS = [
   '/',
   '/static/logo.svg',
-  '/static/site.css?v=20261228',
-  '/static/site.js?v=20261228',
-  '/static/map-data.js?v=20261228',
-  '/static/map.js?v=20261228',
-  '/static/home.js?v=20261228'
+  '/static/site.css?v=20261228b',
+  '/static/site.js?v=20261228b',
+  '/static/map-data.js?v=20261228b',
+  '/static/map.js?v=20261228b',
+  '/static/home.js?v=20261228b'
 ];
 
 self.addEventListener('install', event => {

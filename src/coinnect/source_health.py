@@ -48,6 +48,10 @@ _SCHEMA = """
 _off: dict[str, str] = {}
 
 
+# How long past its normal life an adapter's last answer may still be used.
+MAX_CACHE_OVERRUN_S = 3600
+
+
 class Cycle:
     """Collects the outcome of each source during one refresh, then saves them together."""
 
@@ -73,13 +77,16 @@ class Cycle:
         try:
             edges = await call
         except Exception as e:
-            # the whole refresh fails with it, so save now: nobody will call save()
-            self._save({name: f"error:{type(e).__name__}"})
-            raise
+            # one broken source must not cost everybody the other rates
+            logger.warning(f"source {name} failed: {type(e).__name__}")  # never the message: it can carry a key
+            self.outcomes[name] = f"error:{type(e).__name__}"
+            return []
         if flag and not flag[1]:
             _off[name] = flag[0]
         else:
             self.observe(name, edges, cache, ttl, needs)
+        if edges and cache is not None and time.monotonic() - cache["ts"] > ttl + MAX_CACHE_OVERRUN_S:
+            return []  # adapters keep their last answer when the source is down; after an hour it is not a price
         return edges
 
     def save(self, now: datetime | None = None) -> None:

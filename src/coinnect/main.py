@@ -16,6 +16,7 @@ from pathlib import Path
 
 from coinnect import REFRESH_INTERVAL_S
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
@@ -28,6 +29,7 @@ from coinnect.db.analytics import init_analytics_db
 from coinnect.db import visits
 from coinnect.net import client_ip
 from coinnect.seo_pages import (
+    UMAMI_TAG,
     render_corridor_page, render_country_page, render_niche_page, generate_sitemap_xml,
     generate_exchange_page, generate_exchanges_directory, resolve_country_corridor,
     render_report_page, render_alerts_page, parse_amount, format_amount,
@@ -89,6 +91,15 @@ def _release_memory() -> None:
 
 
 # ── Background rate refresh ─────────────────────────────────────────────────
+
+async def _or_empty(call) -> list:
+    """The exchanges as a group: each one already fails alone, this keeps the group from stopping the others."""
+    try:
+        return await call
+    except Exception as e:
+        logger.warning(f"exchange group failed: {type(e).__name__}")
+        return []
+
 
 async def _refresh_once(force: bool = False) -> int:
     """Refresh all exchange edges, store history snapshots. Returns edge count."""
@@ -154,7 +165,7 @@ async def _refresh_once(force: bool = False) -> int:
         new_okx_edges,
         dex_edges,
     ) = await asyncio.gather(
-        get_all_edges(force_refresh=force),
+        _or_empty(get_all_edges(force_refresh=force)),
         w("Wise", get_wise_edges()),
         w("Traditional estimates", get_traditional_edges()),
         w("Yellow Card", get_yellowcard_edges()),
@@ -400,6 +411,13 @@ app.add_middleware(
     allow_methods=["GET", "POST", "HEAD"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_input(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 without the caller's own value: a NaN in it cannot be written back as JSON and became a 500."""
+    return JSONResponse({"detail": [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]}, status_code=422)
+
 
 # MPP (Machine Payment Protocol) middleware — Tempo USDC + Stripe cards
 from coinnect.mpp_middleware import MPPMiddleware
@@ -1713,7 +1731,7 @@ async def whitepaper():
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">{WHITEPAPER_JSONLD}</script>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/site.css?v=20261228">
+  <link rel="stylesheet" href="/static/site.css?v=20261228b">
   <script>try{{var th=localStorage.getItem("koa-theme");if(th!=="light"&&th!=="dark")th=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",th);}}catch(e){{}}</script>
   <style>
     /* Colours, type and shapes come from static/site.css; the header from static/page-chrome.js */
@@ -1738,6 +1756,7 @@ async def whitepaper():
     .progress{{position:fixed;top:0;left:0;height:3px;background:var(--brand);width:0%;z-index:200;}}
     @media(max-width:600px){{.content h1{{font-size:1.75rem;}}}}
   </style>
+  {UMAMI_TAG}
 </head>
 <body>
   <div class="progress" id="prog"></div>

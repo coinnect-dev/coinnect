@@ -15,9 +15,10 @@ SITE = (STATIC / "site.js").read_text()
 HOME = (STATIC / "home.html").read_text()
 
 
-def test_default_tab_is_apps_and_banks_and_the_old_list_is_a_lab_flag():
-    assert "filter: LAB === 'all-first' ? 'all' : 'transfer'" in JS
-    assert "data-lab-ranking" in JS and "'ranking-all'" in JS
+def test_default_tab_is_all_then_apps_then_crypto():
+    assert "filter: 'all', userTab: false" in JS and "if (!st.userTab) st.filter = 'all';" in JS
+    assert JS.index("['all', 'f_all'") < JS.index("['transfer', 'f_transfer'") < JS.index("['crypto', 'f_crypto'")
+    assert "/^(transfer|crypto|all)$/.test(q.get('tab')" in JS          # links from before keep working
 
 
 def test_crypto_tab_is_explained_in_both_languages():

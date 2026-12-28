@@ -8,6 +8,9 @@ Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 ## Unreleased
 
 ### Added
+- Third tab, "All", and the default: apps, banks, crypto and P2P together in the API's order, each with its kind in words. `?tab=` links keep working.
+- Choosing the same currency twice says so, without asking the API.
+- Price check on every open route: "Price is right" and "I got a different price". `POST /v1/verify` takes `verdict`, `shown_amount`, `shown_for`, `received_amount`, `fee_amount`, `route`, `quoted_at` and `note`, all optional; a failed save now answers 503. Reports never change a price or the order. `scripts/price_reports.py` lists them.
 - `/v1/quote`, all additive: `fee_status`, `fee_note`, `quoted_for` and `access` on each step; `fees_not_included` and `time_not_included` on each route; `not_offered` on the answer. Bank deposit and withdrawal are in neither the cost nor the minutes of an exchange route.
 
 ### Changed
@@ -21,8 +24,13 @@ Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 - "Cheapest" is the route that delivers the most among all the data, not only among the lowest fees; one "Cheapest" and one "Fastest" per answer; no route passes twice through a currency.
 - A step's limits are measured against what reaches that step, in its own currency.
 - P2P prices asked for 100 USDT are used up to 1,000 USDT and say so.
-- A route that delivers under 0.1 % more no longer goes before one with fewer steps; the simpler one says "Fewer steps" (or "Fastest"), and "Cheapest" stays on the one that delivers the most.
+- A route has to deliver 0.3 % more for each extra step to go before a simpler one (each one costs a withdrawal and a network fee that are not counted); the simpler one says "Fewer steps" (or "Fastest"), and "Cheapest" stays on the one that delivers the most.
 - SatoshiTango, Uphold and the CriptoYa ARS reference sold at the ask (what the venue charges a buyer) instead of the bid: ARS routes looked 1 to 3 % better than they are.
+- Bitso, Buda, VALR, CoinDCX, WazirX and Bithumb used the last trade for both directions; now the bid to sell and the ask to buy.
+- `/send/...` and `/rates/...` pages take their routes from the same search as the home page, so they show the same best one.
+- One failing source no longer stops the refresh of all the others; a source down for over an hour gives no price; a price that is not a positive number never enters.
+- `/v1/snapshot/meta` answered 422; NaN in a form answered 500; size and rate limits on public forms; a quest claim needs its own matching report.
+- `rates_age_seconds` and `stale` on `/v1/quote`.
 - History snapshots now record the routes users are offered (`build_public_quote`), not the raw quote that could pick a reference provider such as Banxico at 0% as `best_via`. Series recorded before this change keep the old behaviour: expect a step in best cost / `best_via` at the deploy date (also in the Hugging Face dataset). Old rows are not rewritten.
 
 ---

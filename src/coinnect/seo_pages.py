@@ -18,7 +18,7 @@ from urllib.parse import quote
 
 from coinnect import freshness
 from coinnect.annotate import route_class
-from coinnect.routing.engine import FIAT_HUBS, Edge, build_quote, executable_edges, QuoteResult
+from coinnect.routing.engine import FIAT_HUBS, Edge, build_public_quote, QuoteResult
 from coinnect.routing.roles import is_executable
 from coinnect.routing.venue_terms import route_terms
 
@@ -461,7 +461,7 @@ def render_corridor_page(
     edges = _filter_real_edges(edges)
 
     # Build quote
-    result = build_quote(executable_edges(edges, from_c, to_c), from_c, to_c, amount)
+    result, _ = build_public_quote(edges, from_c, to_c, amount)
     has_routes = bool(result.routes)
 
     # Build routes table
@@ -738,7 +738,7 @@ def render_country_page(
         sections_html += f'<h2>Send money to {country_name}</h2>\n'
         for from_c, to_c in data["inbound"]:
             amount = DEFAULT_AMOUNTS.get(from_c, 500)
-            result = build_quote(executable_edges(edges, from_c, to_c), from_c, to_c, amount)
+            result, _ = build_public_quote(edges, from_c, to_c, amount)
             slug = f"{from_c.lower()}-to-{to_c.lower()}"
             sections_html += f'<div class="card">\n'
             sections_html += f'<h3><a href="/send/{slug}" style="color:var(--text);text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:var(--dim);font-size:.85rem">({format_amount(amount)} {html.escape(from_c)})</span></h3>\n'
@@ -758,7 +758,7 @@ def render_country_page(
         sections_html += f'<h2>Send money from {country_name}</h2>\n'
         for from_c, to_c in data["outbound"]:
             amount = DEFAULT_AMOUNTS.get(from_c, 500)
-            result = build_quote(executable_edges(edges, from_c, to_c), from_c, to_c, amount)
+            result, _ = build_public_quote(edges, from_c, to_c, amount)
             slug = f"{from_c.lower()}-to-{to_c.lower()}"
             sections_html += f'<div class="card">\n'
             sections_html += f'<h3><a href="/send/{slug}" style="color:var(--text);text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:var(--dim);font-size:.85rem">({format_amount(amount)} {html.escape(from_c)})</span></h3>\n'

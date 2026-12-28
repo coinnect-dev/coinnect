@@ -1,4 +1,4 @@
-"""No route goes through one currency twice, and a gain under 0.1 % is not worth an extra step (MXN to ARS, 2026-12-28)."""
+"""No route goes through one currency twice, and a gain under 0.3 % is not worth an extra step (MXN to ARS, 2026-12-28)."""
 import gzip
 import json
 from pathlib import Path
@@ -68,14 +68,14 @@ def _eur_mxn(btc_rate):
             E("USDT", "MXN", "saldo (CriptoYa)", 20.0, 0.0, 10)]
 
 
-def test_a_gain_under_a_tenth_of_a_percent_is_not_worth_a_step():
-    first, second = routes(_eur_mxn(1.0009), "EUR", "MXN", 500)[:2]
+def test_a_gain_under_the_uncounted_fees_is_not_worth_a_step():
+    first, second = routes(_eur_mxn(1.0029), "EUR", "MXN", 500)[:2]
     assert (len(first.steps), first.label, first.rank) == (2, "Fewer steps", 1)
     assert (len(second.steps), second.label) == (3, "Cheapest") and second.they_receive > first.they_receive
 
 
 def test_a_real_gain_still_goes_first():
-    first, second = routes(_eur_mxn(1.0011), "EUR", "MXN", 500)[:2]
+    first, second = routes(_eur_mxn(1.0031), "EUR", "MXN", 500)[:2]
     assert (len(first.steps), first.label, len(second.steps)) == (3, "Cheapest", 2)
 
 
@@ -87,10 +87,13 @@ def test_fewer_steps_is_said_only_when_it_is_true():
     assert [x.label for x in routes(slow[:1] + slow[3:], "EUR", "MXN", 500)] == ["Cheapest"]
 
 
-def test_no_route_goes_before_a_simpler_one_within_a_tenth_of_a_percent():
-    r = [Route(0, "", 0, 0, 1, got, "MXN", [None] * n) for got, n in ((100.0, 4), (99.95, 3), (99.89, 2), (99.85, 1), (90.0, 1))]
+def test_every_extra_step_has_to_add_its_part():
+    r = [Route(0, "", 0, 0, 1, got, "MXN", [None] * n) for got, n in ((100.0, 4), (99.8, 3), (99.6, 2), (99.4, 1), (90.0, 1))]
     got = engine._simpler_first(r)
     for i, a in enumerate(got):
         for b in got[i + 1:]:
-            assert not (len(b.steps) < len(a.steps) and a.they_receive < b.they_receive * 1.001)
-    assert len(got) == 5 and got[-1].they_receive == 90.0
+            assert not (len(b.steps) < len(a.steps) and a.they_receive < b.they_receive * (1 + 0.003 * (len(a.steps) - len(b.steps))))
+    assert [x.they_receive for x in got] == [99.4, 99.6, 99.8, 100.0, 90.0]
+    # two extra steps have to add 0.6 %, not 0.3 %
+    two = [Route(0, "", 0, 0, 1, got, "MXN", [None] * n) for got, n in ((100.5, 3), (100.0, 1))]
+    assert [len(x.steps) for x in engine._simpler_first(two)] == [1, 3]

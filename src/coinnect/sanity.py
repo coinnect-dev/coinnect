@@ -5,8 +5,8 @@ Crypto exchanges list tokens whose tickers collide with ISO fiat codes
 Without a guard the router treats "USDT->MNT on HTX" as a way to buy
 Mongolian tugrik at a rate off by a factor of 1,000.
 
-The guard only judges edges whose two legs are fiat (stablecoins count as
-USD) and for which the reference has both currencies. The band is wide on
+The guard judges edges whose legs are fiat (stablecoins count as USD) that the
+reference has, and coins on which three venues or more agree. The band is wide on
 purpose (0.4x-2.5x of the mid): parallel markets (ARS, VES, NGN blue rates)
 and the Indian USDT premium stay in; ticker collisions and inverted rates
 (errors of 10x or more) go out.
@@ -17,6 +17,7 @@ import logging
 import math
 import time
 from collections import Counter
+from statistics import median
 
 import httpx
 
@@ -62,9 +63,26 @@ def _fiat(code: str) -> str | None:
     return code if code in FIAT_HUBS else None
 
 
-def verdict(edge, usd: dict[str, float]) -> bool | None:
+def coin_rates(edges: list, usd: dict[str, float]) -> dict[str, float]:
+    """Coins per dollar as the venues agree on it: the fiat reference has no BTC or ETH.
+
+    Median of each venue's own median, and only with three venues or more: one that is wrong cannot move it."""
+    seen: dict[str, dict[str, list[float]]] = {}
+    for e in edges:
+        a, b = _fiat(e.from_currency), _fiat(e.to_currency)
+        if (a is None) == (b is None) or not usd.get(a or b):
+            continue
+        coin, per_usd = ((e.from_currency, usd[b] / e.exchange_rate) if a is None
+                         else (e.to_currency, usd[a] * e.exchange_rate))
+        seen.setdefault(coin, {}).setdefault(e.via, []).append(per_usd)
+    return {coin: median(median(v) for v in venues.values()) for coin, venues in seen.items() if len(venues) >= 3}
+
+
+def verdict(edge, usd: dict[str, float], coins: dict[str, float] | None = None) -> bool | None:
     """True = plausible, False = impossible, None = not judged."""
-    a, b = _fiat(edge.from_currency), _fiat(edge.to_currency)
+    if coins:
+        usd = usd | coins
+    a, b = (_fiat(c) or (c if coins and c in coins else None) for c in (edge.from_currency, edge.to_currency))
     if a is None or b is None:
         return None
     rate = edge.exchange_rate
@@ -80,13 +98,24 @@ def verdict(edge, usd: dict[str, float]) -> bool | None:
     return LOW <= rate / ref <= HIGH
 
 
+def _is_price(edge) -> bool:
+    """A rate above zero and a fee under 100 %, both real numbers. True of any pair, with or without a reference."""
+    try:
+        return math.isfinite(edge.exchange_rate) and edge.exchange_rate > 0 and 0 <= edge.fee_pct < 100
+    except TypeError:
+        return False
+
+
 def filter_insane(edges: list, usd: dict[str, float]) -> tuple[list, Counter]:
     """Return (kept edges, dropped count per provider)."""
+    dropped = Counter(e.via for e in edges if not _is_price(e))
+    edges = [e for e in edges if _is_price(e)]
     if not usd:
-        return edges, Counter()
-    kept, dropped = [], Counter()
+        return edges, dropped
+    kept = []
+    coins = coin_rates(edges, usd)
     for e in edges:
-        if verdict(e, usd) is False:
+        if verdict(e, usd, coins) is False:
             dropped[e.via] += 1
         else:
             kept.append(e)

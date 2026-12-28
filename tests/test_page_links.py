@@ -97,3 +97,8 @@ def test_external_links_live(page):
         if code != 200:
             bad.append((h, code))
     assert not bad, bad
+
+
+def test_every_public_page_counts_its_visits():
+    for page in ("/", "/about", "/privacy", "/sources", "/whitepaper"):
+        assert _html(page).count("https://stats.ndns.club/script.js") == 1, page

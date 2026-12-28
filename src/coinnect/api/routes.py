@@ -4,9 +4,14 @@ FastAPI routes — /v1/quote, /v1/exchanges, /v1/corridors, /v1/health, /v1/hist
 """
 
 import asyncio
+import logging
+import math
+import re
+import sqlite3
 import time
 from collections import OrderedDict, defaultdict
 from datetime import datetime, UTC
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, HTTPException, Header, Request, Response
 from pydantic import BaseModel, Field
@@ -18,6 +23,7 @@ from coinnect.routing import venue_terms
 from coinnect.routing.engine import FIAT_HUBS, build_public_quote
 from coinnect.routing.fiat_access import not_offered
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1")
 
 
@@ -130,6 +136,8 @@ class QuoteOut(BaseModel):
     amount_range: AmountRange | None = None
     market_rate: float | None = None   # fused mid-market, units of `to` per 1 `from`; None where sources conflict
     market: dict | None = None         # how it was fused: n, spread_pct, agreement, official, sources[] (coinnect.fusion)
+    rates_age_seconds: int | None = None  # since the last refresh that finished
+    stale: bool = False                # True after three refreshes missed: do not call these prices live
     routes: list[RouteOut]
     not_offered: list[dict] = []       # venues left out because they do not serve the country of that currency
 
@@ -140,7 +148,7 @@ class QuoteOut(BaseModel):
 async def quote_instant(
     from_: str = Query(..., alias="from"),
     to: str = Query(..., description="Destination currency"),
-    amount: float = Query(..., gt=0),
+    amount: float = Query(..., gt=0, allow_inf_nan=False),
 ):
     """Return a pre-computed quote for tracked corridors. 204 when nothing is cached:
     a miss is the normal case for most amounts, not an error."""
@@ -156,7 +164,7 @@ async def quote_instant(
         "from_currency": result.from_currency,
         "to_currency": result.to_currency,
         "amount": result.amount,
-        "generated_at": result.generated_at.isoformat() + "Z",
+        "generated_at": result.generated_at.isoformat().replace("+00:00", "Z"),
         "cached": True,
         "cache_age_seconds": round(time.monotonic() - cached["ts"]),
         "routes": [
@@ -182,7 +190,7 @@ async def quote(
     request: Request,
     from_: str = Query(..., alias="from", description="Source currency, e.g. USD"),
     to: str = Query(..., description="Destination currency, e.g. NGN"),
-    amount: float = Query(..., gt=0, description="Amount in source currency"),
+    amount: float = Query(..., gt=0, le=1e15, allow_inf_nan=False, description="Amount in source currency"),
     x_api_key: str | None = Header(None),
     user_agent: str | None = Header(None),
 ):
@@ -197,6 +205,8 @@ async def quote(
     """
     from_ = from_.upper()
     to = to.upper()
+    if from_ == to:
+        raise HTTPException(400, "from and to are the same currency.")
 
     # ── Rate limiting (skipped for paid MPP requests) ────────────────────────
     if not getattr(request.state, "mpp_paid", False):
@@ -251,9 +261,14 @@ async def quote(
         )
 
 
+    age = max(0, round(time.monotonic() - snapshot["ts"]))
+    stale = age > freshness.STALE_AFTER_S
+
     def _route(r) -> RouteOut:
         state, note = annotate.route_state(r.steps, kinds)
         kind = annotate.route_class(r.steps, kinds)
+        if stale:
+            note = f"The rates are {age // 60} minutes old: the last refreshes did not finish"
         return RouteOut(
             rank=r.rank,
             label=r.label,
@@ -278,6 +293,8 @@ async def quote(
         amount_range=amount_range,
         market_rate=round(mid, 6) if mid else None,
         market=market,
+        rates_age_seconds=age,
+        stale=stale,
         routes=[_route(r) for r in result.routes],
         not_offered=not_offered(all_edges, from_, to),
     )
@@ -520,22 +537,6 @@ async def snapshot_daily(
     )
 
 
-@router.get("/snapshot/{snapshot_id}", summary="Permalink for a specific rate snapshot")
-async def snapshot_permalink(snapshot_id: int):
-    """
-    Returns the full route data for a specific snapshot ID.
-
-    Use this to deep-link a specific rate comparison: `/rates/{id}` renders a
-    human-readable page. The snapshot is immutable — it records exactly what
-    rates were available at capture time (UTC).
-    """
-    from coinnect.db.history import get_snapshot_by_id
-    snap = get_snapshot_by_id(snapshot_id)
-    if not snap:
-        raise HTTPException(404, f"Snapshot #{snapshot_id} not found.")
-    return snap
-
-
 @router.get("/snapshot/meta", summary="Available daily snapshots — open data")
 async def snapshot_meta():
     """List available dates with row counts. Use with /v1/snapshot/daily?date=YYYY-MM-DD."""
@@ -558,6 +559,22 @@ async def snapshot_meta():
         "series_note": SERIES_NOTE,
         "available_days": [{"date": r["day"], "rows": r["rows"]} for r in rows],
     }
+
+
+@router.get("/snapshot/{snapshot_id}", summary="Permalink for a specific rate snapshot")
+async def snapshot_permalink(snapshot_id: int):
+    """
+    Returns the full route data for a specific snapshot ID.
+
+    Use this to deep-link a specific rate comparison: `/rates/{id}` renders a
+    human-readable page. The snapshot is immutable — it records exactly what
+    rates were available at capture time (UTC).
+    """
+    from coinnect.db.history import get_snapshot_by_id
+    snap = get_snapshot_by_id(snapshot_id)
+    if not snap:
+        raise HTTPException(404, f"Snapshot #{snapshot_id} not found.")
+    return snap
 
 
 @router.api_route("/health", methods=["GET", "HEAD"], summary="API health check")
@@ -620,26 +637,49 @@ _verify_timestamps: dict[str, list[float]] = defaultdict(list)
 _VERIFY_MAX_PER_HOUR = 10
 
 
+Money = Annotated[float, Field(gt=0, le=1e12, allow_inf_nan=False)]
+
+
 class RateReport(BaseModel):
-    from_currency: str
-    to_currency: str
-    provider: str
-    rate: float  # the exchange rate you observed
-    fee_pct: float | None = None  # the fee percentage if known
-    amount: float | None = None  # the amount you were quoting
+    from_currency: str = Field(min_length=2, max_length=10)
+    to_currency: str = Field(min_length=2, max_length=10)
+    provider: str = Field(min_length=1, max_length=100)
+    rate: float | None = Field(None, le=1e12, allow_inf_nan=False)  # the exchange rate you observed; may be left out with received_amount and amount
+    fee_pct: float | None = Field(None, ge=-100, le=100, allow_inf_nan=False)  # the fee percentage if known
+    amount: Money | None = None  # the amount you were quoting
+    # the price check of the home page
+    verdict: Literal["confirm", "different"] | None = None
+    shown_amount: Money | None = None     # what Coinnect said would arrive, in to_currency
+    shown_for: Money | None = None        # the amount of that quote, when it is not `amount`
+    received_amount: Money | None = None  # what really arrived, in to_currency
+    fee_amount: float | None = Field(None, ge=0, le=1e12, allow_inf_nan=False)  # a fee paid on top, in from_currency
+    route: str | None = Field(None, max_length=400, description="Every step in order: USD>Kraken>USDC>Bitso>MXN")
+    quoted_at: datetime | None = None     # when the quote was made
+    note: str | None = Field(None, max_length=280)
+
+
+def _plain(text: str | None) -> str | None:
+    """One line of printable text (no control or direction characters). It is escaped wherever it is shown."""
+    if text is None:
+        return None
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split()) or None
 
 
 @router.post("/verify", summary="Report a real rate you observed", tags=["Community"])
 async def verify_rate(request: Request, body: RateReport):
     """
-    Report the actual rate you see at a provider. This helps Coinnect
-    calibrate estimated rates toward real values.
+    Report the actual rate you see at a provider, or say whether a price shown by Coinnect was right.
 
-    Anyone can report. Reports are aggregated and outliers are filtered.
+    Anyone can report, without an account. A person reviews the reports: they never change a price
+    or the order of the routes by themselves. With `verdict`, send also `amount`, `shown_amount` and `route`;
+    `different` needs `received_amount`. A second `confirm` of the same route on the same day is not counted again.
     """
     # Rate limit by IP
     ip = _get_client_ip(request)
     now_mono = time.monotonic()
+    if len(_verify_timestamps) > 5000:          # addresses with nothing in the last hour are forgotten
+        for old in [k for k, v in _verify_timestamps.items() if not v or now_mono - v[-1] >= 3600]:
+            del _verify_timestamps[old]
     timestamps = _verify_timestamps[ip]
     _verify_timestamps[ip] = [t for t in timestamps if now_mono - t < 3600]
     if len(_verify_timestamps[ip]) >= _VERIFY_MAX_PER_HOUR:
@@ -647,27 +687,62 @@ async def verify_rate(request: Request, body: RateReport):
     _verify_timestamps[ip].append(now_mono)
 
     # Basic validation
-    if body.rate <= 0:
+    for code in (body.from_currency, body.to_currency):
+        if not re.fullmatch(r"[A-Za-z0-9]{2,10}", code):
+            raise HTTPException(400, "currency codes are 2 to 10 letters or digits")
+    provider = _plain(body.provider)
+    if not provider:
+        raise HTTPException(400, "provider is missing")
+    route = _plain(body.route)
+    if body.verdict:
+        if body.amount is None or body.shown_amount is None or not route:
+            raise HTTPException(400, "verdict needs amount, shown_amount and route")
+        if body.verdict == "different":
+            if body.received_amount is None:
+                raise HTTPException(400, "received_amount is missing")
+            if body.fee_amount is not None and body.fee_amount > body.amount:
+                raise HTTPException(400, "fee_amount cannot be more than amount")
+    rate = body.received_amount / body.amount if body.received_amount and body.amount else body.rate
+    if body.verdict:
+        shown = body.shown_amount / (body.shown_for or body.amount)
+        rate = shown if body.verdict == "confirm" else rate
+        if not shown or not 0.1 <= rate / shown <= 10:
+            raise HTTPException(400, "received_amount is more than 10 times away from the price shown")
+    if rate is None or not math.isfinite(rate) or rate <= 0:
         raise HTTPException(400, "rate must be positive")
-    if len(body.from_currency) > 10 or len(body.to_currency) > 10:
-        raise HTTPException(400, "currency code too long")
-    if len(body.provider) > 100:
-        raise HTTPException(400, "provider name too long")
 
     from coinnect.db.analytics import save_rate_report
-    report_id = save_rate_report(
-        from_c=body.from_currency,
-        to_c=body.to_currency,
-        provider=body.provider,
-        rate=body.rate,
-        fee_pct=body.fee_pct,
-        amount=body.amount,
-        source="web",
-    )
+    from coinnect.db.visits import visitor_id
+    try:
+        day = datetime.now(UTC).strftime("%Y-%m-%d")
+        report_id = save_rate_report(
+            from_c=body.from_currency,
+            to_c=body.to_currency,
+            provider=provider,
+            rate=rate,
+            fee_pct=body.fee_pct,
+            amount=body.amount,
+            source="web" if body.verdict else "api",
+            # a code that changes every day and matches nothing else we store; the IP is not written.
+            # From the address alone: with the browser in it, changing the user agent would allow a second confirm
+            fingerprint=visitor_id(ip, "", f"rate-report {day}"),
+            verdict=body.verdict,
+            shown_amount=body.shown_amount,
+            shown_for=body.shown_for or (body.amount if body.verdict else None),
+            received_amount=body.received_amount if body.verdict != "confirm" else None,
+            fee_amount=body.fee_amount,
+            route=route,
+            quoted_at=body.quoted_at.isoformat() if body.quoted_at else None,
+            note=_plain(body.note),
+        )
+    except (sqlite3.Error, OSError) as e:
+        logger.error(f"rate report not saved: {e}")
+        raise HTTPException(503, "The report could not be saved. Try again later.")
     return {
         "ok": True,
         "report_id": report_id,
-        "message": "Thanks! Your rate report helps calibrate Coinnect for everyone.",
+        "already": report_id is None,
+        "message": "Thanks! A person reviews every report before it changes any estimate.",
     }
 
 
@@ -745,7 +820,7 @@ async def claim_quest_endpoint(quest_id: int, report_id: int = Query(...), reque
     from coinnect.db.analytics import claim_quest as _claim
     result = _claim(quest_id, report_id, _get_client_ip(request))
     if not result:
-        raise HTTPException(404, "Quest not found or already claimed")
+        raise HTTPException(404, "Quest not found, already claimed, or the report does not match its corridor and provider")
     return {
         "ok": True,
         "quest_id": quest_id,
@@ -754,21 +829,32 @@ async def claim_quest_endpoint(quest_id: int, report_id: int = Query(...), reque
     }
 
 
+_contributor_timestamps: dict[str, list[float]] = defaultdict(list)
+_CONTRIBUTORS_MAX_PER_HOUR = 5
+
+
 class ContributorSignup(BaseModel):
-    name: str  # agent name or human name
-    type: str = "agent"  # agent or human
-    url: str | None = None  # agent URL or website
-    corridors: list[str] | None = None  # corridors they can verify, e.g. ["USD-MXN", "EUR-NGN"]
-    capabilities: str | None = None  # what they can do: "visual_verification", "api_scraping", "local_rates"
-    contact: str | None = None  # optional email or handle
+    name: str = Field(min_length=1, max_length=100)  # agent name or human name
+    type: str = Field("agent", max_length=20)  # agent or human
+    url: str | None = Field(None, max_length=300)  # agent URL or website
+    corridors: list[Annotated[str, Field(max_length=21)]] | None = Field(None, max_length=50)  # corridors they can verify, e.g. ["USD-MXN", "EUR-NGN"]
+    capabilities: str | None = Field(None, max_length=300)  # what they can do: "visual_verification", "api_scraping", "local_rates"
+    contact: str | None = Field(None, max_length=200)  # optional email or handle
 
 
 @router.post("/contributors", summary="Register as a rate verification contributor", tags=["Community"])
-async def register_contributor(body: ContributorSignup):
+async def register_contributor(request: Request, body: ContributorSignup):
     """
     Sign up to help verify exchange rates. Agents and humans welcome.
     We'll notify you when quests match your corridors and capabilities.
     """
+    ip = _get_client_ip(request)
+    now = time.monotonic()
+    _contributor_timestamps[ip] = [t for t in _contributor_timestamps[ip] if now - t < 3600]
+    if len(_contributor_timestamps[ip]) >= _CONTRIBUTORS_MAX_PER_HOUR:
+        raise HTTPException(429, "Too many sign-ups from this address: 5 per hour. Try again later.")
+    _contributor_timestamps[ip].append(now)
+
     from coinnect.db.analytics import save_contributor
     contributor_id = save_contributor(
         name=body.name,

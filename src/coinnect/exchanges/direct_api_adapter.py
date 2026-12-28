@@ -105,6 +105,22 @@ COINLORE_TTL = 300             # 5 minutes
 HEADERS = {"User-Agent": "Coinnect/1.0 (coinnect.bot)"}
 
 
+def _two_sided(via: str, base: str, quote: str, bid, ask, fee_pct: float, minutes: int, place: str) -> list[Edge]:
+    """Both ways over one market: who sells ``base`` is paid the bid, who buys it pays the ask.
+
+    Nothing when a side is missing: the last trade belongs to neither side and would hide the spread."""
+    try:
+        bid, ask = float(bid or 0), float(ask or 0)
+    except (TypeError, ValueError):
+        return []
+    if bid <= 0 or ask < bid:
+        return []
+    return [Edge(from_currency=base, to_currency=quote, via=via, fee_pct=fee_pct, estimated_minutes=minutes,
+                 instructions=f"Sell {base} for {quote} on {place}", exchange_rate=bid),
+            Edge(from_currency=quote, to_currency=base, via=via, fee_pct=fee_pct, estimated_minutes=minutes,
+                 instructions=f"Buy {base} with {quote} on {place}", exchange_rate=1.0 / ask)]
+
+
 # ── Bitso ────────────────────────────────────────────────────────────────────
 
 BITSO_BOOKS = {
@@ -132,32 +148,9 @@ async def get_bitso_edges() -> list[Edge]:
             book = ticker.get("book", "")
             if book not in BITSO_BOOKS:
                 continue
-            last = float(ticker.get("last", 0))
-            if not last:
-                continue
-
-            base, quote = book.split("_")
-            base = base.upper()
-            quote = quote.upper()
-
-            edges.append(Edge(
-                from_currency=base,
-                to_currency=quote,
-                via="Bitso",
-                fee_pct=BITSO_TAKER_PCT.get(quote, BITSO_TAKER_DEFAULT),
-                estimated_minutes=15,
-                instructions=f"Sell {base} for {quote} on Bitso",
-                exchange_rate=last,
-            ))
-            edges.append(Edge(
-                from_currency=quote,
-                to_currency=base,
-                via="Bitso",
-                fee_pct=BITSO_TAKER_PCT.get(quote, BITSO_TAKER_DEFAULT),
-                estimated_minutes=15,
-                instructions=f"Buy {base} with {quote} on Bitso",
-                exchange_rate=1.0 / last,
-            ))
+            base, quote = book.upper().split("_")
+            edges += _two_sided("Bitso", base, quote, ticker.get("bid"), ticker.get("ask"),
+                                BITSO_TAKER_PCT.get(quote, BITSO_TAKER_DEFAULT), 15, "Bitso")
 
         _bitso_cache["edges"] = edges
         _bitso_cache["ts"] = now
@@ -194,39 +187,10 @@ async def get_buda_edges() -> list[Edge]:
                     resp.raise_for_status()
                     ticker = resp.json().get("ticker", {})
 
-                    last_price_raw = ticker.get("last_price", [])
-                    if isinstance(last_price_raw, list) and len(last_price_raw) >= 1:
-                        last = float(last_price_raw[0])
-                    elif isinstance(last_price_raw, (int, float, str)):
-                        last = float(last_price_raw)
-                    else:
-                        continue
-
-                    if not last:
-                        continue
-
-                    base, quote = market_id.split("-")
-                    base = base.upper()
-                    quote = quote.upper()
-
-                    edges.append(Edge(
-                        from_currency=base,
-                        to_currency=quote,
-                        via="Buda",
-                        fee_pct=BUDA_STABLE_PCT if base in ("USDC", "USDT") else BUDA_TAKER_PCT,
-                        estimated_minutes=20,
-                        instructions=f"Sell {base} for {quote} on Buda.com",
-                        exchange_rate=last,
-                    ))
-                    edges.append(Edge(
-                        from_currency=quote,
-                        to_currency=base,
-                        via="Buda",
-                        fee_pct=BUDA_STABLE_PCT if base in ("USDC", "USDT") else BUDA_TAKER_PCT,
-                        estimated_minutes=20,
-                        instructions=f"Buy {base} with {quote} on Buda.com",
-                        exchange_rate=1.0 / last,
-                    ))
+                    base, quote = market_id.upper().split("-")
+                    bid, ask = ((ticker.get(k) or [0])[0] for k in ("max_bid", "min_ask"))
+                    edges += _two_sided("Buda", base, quote, bid, ask,
+                                        BUDA_STABLE_PCT if base in ("USDC", "USDT") else BUDA_TAKER_PCT, 20, "Buda.com")
                 except Exception as e:
                     logger.warning(f"Buda market {market_id} failed: {e}")
 
@@ -1041,35 +1005,8 @@ async def get_valr_edges() -> list[Edge]:
             pair = item.get("currencyPair", "")
             if pair not in VALR_ZAR_PAIRS:
                 continue
-            last = item.get("lastTradedPrice")
-            if not last:
-                continue
-            last = float(last)
-            if not last:
-                continue
-
-            # Split pair: e.g. "BTCZAR" → BTC, ZAR
-            base = pair[:-3]
-            quote = pair[-3:]
-
-            edges.append(Edge(
-                from_currency=base,
-                to_currency=quote,
-                via="VALR",
-                fee_pct=VALR_FEE,
-                estimated_minutes=15,
-                instructions=f"Sell {base} for {quote} on VALR",
-                exchange_rate=last,
-            ))
-            edges.append(Edge(
-                from_currency=quote,
-                to_currency=base,
-                via="VALR",
-                fee_pct=VALR_FEE,
-                estimated_minutes=15,
-                instructions=f"Buy {base} with {quote} on VALR",
-                exchange_rate=1.0 / last,
-            ))
+            code = pair.upper()  # e.g. BTCZAR
+            edges += _two_sided("VALR", code[:-3], code[-3:], item.get("bidPrice"), item.get("askPrice"), VALR_FEE, 15, "VALR")
 
         _valr_cache["edges"] = edges
         _valr_cache["ts"] = now
@@ -1104,35 +1041,8 @@ async def get_coindcx_edges() -> list[Edge]:
             market = item.get("market", "")
             if market not in COINDCX_INR_MARKETS:
                 continue
-            last = item.get("last_price")
-            if not last:
-                continue
-            last = float(last)
-            if not last:
-                continue
-
-            # Split: "BTCINR" → BTC, INR
-            base = market[:-3]
-            quote = market[-3:]
-
-            edges.append(Edge(
-                from_currency=base,
-                to_currency=quote,
-                via="CoinDCX",
-                fee_pct=COINDCX_FEE,
-                estimated_minutes=15,
-                instructions=f"Sell {base} for {quote} on CoinDCX",
-                exchange_rate=last,
-            ))
-            edges.append(Edge(
-                from_currency=quote,
-                to_currency=base,
-                via="CoinDCX",
-                fee_pct=COINDCX_FEE,
-                estimated_minutes=15,
-                instructions=f"Buy {base} with {quote} on CoinDCX",
-                exchange_rate=1.0 / last,
-            ))
+            code = market.upper()  # e.g. BTCINR
+            edges += _two_sided("CoinDCX", code[:-3], code[-3:], item.get("bid"), item.get("ask"), COINDCX_FEE, 15, "CoinDCX")
 
         _coindcx_cache["edges"] = edges
         _coindcx_cache["ts"] = now
@@ -1167,35 +1077,8 @@ async def get_wazirx_edges() -> list[Edge]:
             symbol = item.get("symbol", "")
             if symbol not in WAZIRX_INR_SYMBOLS:
                 continue
-            last = item.get("lastPrice")
-            if not last:
-                continue
-            last = float(last)
-            if not last:
-                continue
-
-            # Split: "btcinr" → BTC, INR
-            base = symbol[:-3].upper()
-            quote = symbol[-3:].upper()
-
-            edges.append(Edge(
-                from_currency=base,
-                to_currency=quote,
-                via="WazirX",
-                fee_pct=WAZIRX_FEE,
-                estimated_minutes=15,
-                instructions=f"Sell {base} for {quote} on WazirX",
-                exchange_rate=last,
-            ))
-            edges.append(Edge(
-                from_currency=quote,
-                to_currency=base,
-                via="WazirX",
-                fee_pct=WAZIRX_FEE,
-                estimated_minutes=15,
-                instructions=f"Buy {base} with {quote} on WazirX",
-                exchange_rate=1.0 / last,
-            ))
+            code = symbol.upper()  # e.g. BTCINR
+            edges += _two_sided("WazirX", code[:-3], code[-3:], item.get("bidPrice"), item.get("askPrice"), WAZIRX_FEE, 15, "WazirX")
 
         _wazirx_cache["edges"] = edges
         _wazirx_cache["ts"] = now
@@ -2089,7 +1972,7 @@ BITHUMB_FEE = 0.25
 
 
 async def get_bithumb_edges() -> list[Edge]:
-    """Fetch live KRW rates from Bithumb public ticker API (single bulk call)."""
+    """Fetch live KRW rates from Bithumb public order book (single bulk call)."""
     now = time.monotonic()
     if _bithumb_cache["edges"] and (now - _bithumb_cache["ts"]) < BITHUMB_TTL:
         return _bithumb_cache["edges"]
@@ -2097,48 +1980,16 @@ async def get_bithumb_edges() -> list[Edge]:
     edges: list[Edge] = []
     try:
         async with httpx.AsyncClient(headers=HEADERS, timeout=15) as client:
-            resp = await client.get("https://api.bithumb.com/public/ticker/ALL_KRW")
+            # the ticker carries no bid or ask, the order book does (best first)
+            resp = await client.get("https://api.bithumb.com/public/orderbook/ALL_KRW")
             resp.raise_for_status()
             data = resp.json()
 
         payload = data.get("data", {})
         for coin in BITHUMB_COINS:
-            ticker = payload.get(coin)
-            if not ticker:
-                continue
-
-            # Bithumb returns opening/closing/min/max plus buy/sell prices
-            buy_price = float(ticker.get("buy_price", 0))   # best bid
-            sell_price = float(ticker.get("sell_price", 0))  # best ask
-            if not buy_price or not sell_price:
-                # Fallback to closing_price if bid/ask missing
-                closing = float(ticker.get("closing_price", 0))
-                if not closing:
-                    continue
-                buy_price = closing
-                sell_price = closing
-
-            spread_pct = ((sell_price - buy_price) / sell_price) * 100 if sell_price > buy_price else 0
-            total_cost = round(BITHUMB_FEE + spread_pct, 3)
-
-            edges.append(Edge(
-                from_currency=coin,
-                to_currency="KRW",
-                via="Bithumb",
-                fee_pct=total_cost,
-                estimated_minutes=15,
-                instructions=f"Sell {coin} for KRW on Bithumb (Korean Won)",
-                exchange_rate=buy_price,
-            ))
-            edges.append(Edge(
-                from_currency="KRW",
-                to_currency=coin,
-                via="Bithumb",
-                fee_pct=total_cost,
-                estimated_minutes=15,
-                instructions=f"Buy {coin} with KRW on Bithumb (Korean Won)",
-                exchange_rate=1.0 / sell_price,
-            ))
+            book = payload.get(coin) or {}
+            bid, ask = ((book.get(side) or [{}])[0].get("price") for side in ("bids", "asks"))
+            edges += _two_sided("Bithumb", coin, "KRW", bid, ask, BITHUMB_FEE, 15, "Bithumb (Korean Won)")
 
         _bithumb_cache["edges"] = edges
         _bithumb_cache["ts"] = now

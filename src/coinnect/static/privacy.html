@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="stylesheet" href="/static/fonts/fonts.css">
   <link rel="stylesheet" href="/static/tailwind.css">
-  <link rel="stylesheet" href="/static/site.css?v=20261228">
+  <link rel="stylesheet" href="/static/site.css?v=20261228b">
   <script>try{var th=localStorage.getItem("koa-theme");if(th!=="light"&&th!=="dark")th=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",th);}catch(e){}</script>
   <style>
     body { padding-bottom: 0; }
@@ -41,7 +41,7 @@
 <div class="legal">
   <a href="/" class="nav-back">&larr; Back to Coinnect</a>
   <h1>Privacy Policy</h1>
-  <p class="updated">Last updated: April 6, 2026</p>
+  <p class="updated">Last updated: December 28, 2026</p>
 
   <div class="highlight">
     <p><strong>Short version:</strong> Coinnect does not collect personal information, does not hold funds, does not run KYC, and does not share user data with third parties. We exist to show you the cheapest path between currencies — that's it.</p>
@@ -75,6 +75,10 @@
 
   <h3>API keys (only if you create one)</h3>
   <p>Commercial API users may request an API key. To issue a key we ask for a contact email. The key and email are stored in our database. You can request deletion at any time.</p>
+
+  <h3>Price reports (only if you send one)</h3>
+  <p>When you press "Price is right" or send "I got a different price", we store: the currencies, the route and the provider, the amount we showed, the time of the quote, the time of your report and, if you write them, the amount sent, the amount that arrived, the fee and the note. We do not ask for a name, email or account. Please do not write personal data in the note.</p>
+  <p>Next to the report we keep a short code made from your IP address with a secret key. It changes every day, so it cannot follow you from one day to the next, and the report does not contain the IP address itself. It lets us count one "Price is right" per route and address each day. A person reviews the reports; they never change a price by themselves. We keep them to check our estimates and have not set a date to delete them. We also count how many times each button is pressed, without amounts or notes.</p>
 
   <h2>4. Third-party data sources</h2>
   <p>Coinnect queries public market data from exchanges (Kraken, Binance, Coinbase, Bitso, etc.) via the <a href="https://github.com/ccxt/ccxt" target="_blank" rel="noopener">CCXT library</a>. These are <strong>read-only</strong> calls to public price feeds — no user data is sent to those exchanges.</p>

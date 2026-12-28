@@ -1,5 +1,5 @@
 /* Coinnect home: the calculator (you send / they receive) + ranked ways to send from GET /v1/quote. No frameworks, no third-party code.
-   Default view: apps and banks first; crypto and P2P on their own tab, explained. Lab flag ?lab=ranking-all restores the old mixed list. */
+   Default view: all the ways together in the API's order, each with its kind in words and colour; then apps and banks, then crypto and P2P. */
 (function () {
   var S = window.Site, t = S.t, esc = S.esc;
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -41,9 +41,7 @@
 
   var q = new URLSearchParams(location.search);
   // Laboratorio vivo: the ranking default is a flag. apps-first (new default) | all-first (the mixed list as it was).
-  var LAB = q.get('lab') === 'ranking-all' ? 'all-first' : 'apps-first';
-  document.documentElement.setAttribute('data-lab-ranking', LAB);
-  var st = { from: 'USD', to: 'MXN', amount: 500, filter: LAB === 'all-first' ? 'all' : 'transfer', userTab: false, all: false, data: null, seq: 0, mode: 'loading', chosen: null, way: '' };
+  var st = { from: 'USD', to: 'MXN', amount: 500, filter: 'all', userTab: false, sent: {}, all: false, data: null, seq: 0, mode: 'loading', chosen: null, way: '' };
   if (/^[A-Z0-9]{2,10}$/.test((q.get('from') || '').toUpperCase()) && /^[A-Z0-9]{2,10}$/.test((q.get('to') || '').toUpperCase())) {
     st.from = q.get('from').toUpperCase(); st.to = q.get('to').toUpperCase();
     var a = parseFloat(q.get('amount')); st.amount = a > 0 && isFinite(a) ? a : 500;
@@ -155,6 +153,60 @@
     if (timeOpen(r)) out.push(t('time_note'));
     return out.length ? '<p class="time-note full">' + esc(out.join(' ')) + '</p>' : '';
   }
+  // in All, the kind of every way is said in words, not only by its colour
+  function kindTag(r) { return st.filter === 'all' ? '<span class="kind">' + esc(t(r.kind === 'crypto' ? 'kind_cr' : 'kind_app')) + '</span>' : ''; }
+  function askAccess(r) { return r.steps.some(function (s) { return s.access === 'unconfirmed'; }) ? '<span class="r-note">' + esc(t('acc_row')) + '</span>' : ''; }
+  // ---- price check: what a person says about one price. It never changes a price or the order here ----
+  function pcKey(r, d) { return wayId(r) + '|' + d.amount; }
+  function pcThanks() { return '<p class="pc-done" role="status" tabindex="-1">' + esc(t('pc_thanks')) + '</p>'; }
+  function pcButtons() { return '<div class="pc-btns"><button type="button" class="pc-b" data-pc="confirm">' + esc(t('pc_ok')) + '</button><button type="button" class="pc-b" data-pc="different">' + esc(t('pc_diff')) + '</button></div><p class="pc-err" role="alert"></p>'; }
+  function pcHtml(r, d) {
+    return '<div class="pc full" aria-live="off" data-r="' + d.routes.indexOf(r) + '">' + (st.sent[pcKey(r, d)] ? pcThanks() : pcButtons()) + '</div>';
+  }
+  function pcForm(d) {
+    var field = function (name, key, cur, val) { return '<label><span>' + esc(t(key)) + '</span><span class="pc-in"><input name="' + name + '" type="number" inputmode="decimal" min="0" step="any" value="' + esc(String(val)) + '"><b>' + esc(cur) + '</b></span></label>'; };
+    return '<form class="pc-form" novalidate>' + field('got', 'pc_got', d.to_currency, '') + field('sent', 'pc_sent', d.from_currency, d.amount) + field('fee', 'pc_fee', d.from_currency, '') +
+      '<label><span>' + esc(t('pc_note')) + '</span><span class="pc-in"><input name="note" type="text" maxlength="280" autocomplete="off"></span></label>' +
+      '<p class="pc-anon">' + esc(t('pc_anon')) + '</p><p class="pc-err" role="alert"></p><div class="pc-btns"><button type="submit" class="pc-b go">' + esc(t('pc_send')) + '</button><button type="button" class="pc-b" data-pc="cancel">' + esc(t('pc_cancel')) + '</button></div></form>';
+  }
+  function pcBody(r, d, verdict, f) {
+    var body = { from_currency: d.from_currency, to_currency: d.to_currency, provider: r.steps.map(function (s) { return s.via; }).join(' > ').slice(0, 100), verdict: verdict,
+      amount: f ? f.sent : d.amount, shown_amount: r.they_receive, shown_for: d.amount, route: r.steps.map(function (s, i) { return (i ? '' : s.from_currency + '>') + s.via + '>' + s.to_currency; }).join('>').slice(0, 400) };
+    if (d.generated_at) body.quoted_at = d.generated_at;
+    if (f) { body.received_amount = f.got; if (f.fee != null) body.fee_amount = f.fee; if (f.note) body.note = f.note; }
+    return body;
+  }
+  // the key of what is wrong with the numbers, or ''
+  function pcWrong(r, d, f) {
+    if (!(f.got > 0) || !(f.sent > 0) || (f.fee != null && !(f.fee >= 0 && f.fee <= f.sent))) return 'pc_bad';
+    var k = (f.got / f.sent) / (r.they_receive / d.amount); return k > 10 || k < 0.1 ? 'pc_far' : '';
+  }
+  function pcCount(name) { try { if (window.umami && window.umami.track) window.umami.track(name); } catch (e) { /* counting never gets in the way */ } }
+  async function pcSend(box, verdict, f) {
+    var d = st.data, r = d.routes[box.dataset.r], err = box.querySelector('.pc-err'), btns = box.querySelectorAll('button'), lock = function (on) { btns.forEach(function (b) { b.disabled = on; }); }, bad = 'pc_err';
+    err.textContent = ''; lock(true);
+    try {
+      var res = await fetch('/v1/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pcBody(r, d, verdict, f)) });
+      if (res.ok && (await res.json()).ok) bad = '';
+      else if (res.status === 429 && (res.headers.get('content-type') || '').indexOf('json') > -1) bad = 'pc_lim';
+    } catch (e) { /* offline: the same message, and the numbers stay in the form */ }
+    if (bad) { lock(false); err.textContent = t(bad); return; }
+    st.sent[pcKey(r, d)] = true;
+    if (st.data === d) document.querySelectorAll('.pc[data-r="' + box.dataset.r + '"]').forEach(function (b) { b.innerHTML = pcThanks(); });   // the row and the map card
+    var done = box.isConnected && box.querySelector('.pc-done'); if (done) done.focus();
+  }
+  function pcClick(b) {
+    var box = b.closest('.pc'), d = st.data, what = b.dataset.pc;
+    if (what === 'confirm') { pcCount('price_right'); pcSend(box, 'confirm'); return; }
+    if (what === 'different') { pcCount('price_different'); box.innerHTML = pcForm(d); box.querySelector('input').focus(); return; }
+    box.innerHTML = pcButtons(); box.querySelector('[data-pc="different"]').focus();
+  }
+  function pcSubmit(form) {
+    var box = form.closest('.pc'), v = function (n) { var x = form.elements[n].value.trim(); return x === '' ? null : Number(x); };
+    var f = { got: v('got'), sent: v('sent'), fee: v('fee'), note: form.elements.note.value.trim() }, wrong = form.elements.fee.validity.badInput ? 'pc_bad' : pcWrong(st.data.routes[box.dataset.r], st.data, f);
+    if (wrong) { form.querySelector('.pc-err').textContent = t(wrong); (f.got > 0 && f.sent > 0 && wrong === 'pc_bad' ? form.elements.fee : f.got > 0 && !(f.sent > 0) ? form.elements.sent : form.elements.got).focus(); return; }
+    pcSend(box, 'different', f);
+  }
   function routeHtml(r, i, dec, d, marks) {
     var on = r === st.chosen;
     var to = d.to_currency, name = routeName(r), k = r.kind === 'crypto' ? 'k-crypto' : 'k-transfer';
@@ -165,11 +217,11 @@
       '<span class="mt" aria-hidden="true">' + esc(monogram(name)) + '</span>' +
       '<span class="r-path">' + esc(name) + marks.filter(function (m) { return m.r === r; }).map(function (m) { return m.keys.map(function (k) { return '<span class="flag' + (k === 'best_flag' ? '' : ' fast') + '">' + esc(t(k)) + '</span>'; }).join(''); }).join('') + '</span>' +
       '<span class="r-recv"><strong>' + amt(r.they_receive, dec) + '</strong>' + (i ? '' : ' <span class="r-cur">' + esc(to) + '</span>') + '</span>' +
-      '<span class="r-meta">' + (path ? '<span class="via">' + esc(path) + '</span>' : '') + '<span class="r-time">' + esc(about(r.total_time_minutes)) + '</span><span class="r-hops">' + esc(hopsText(r)) + '</span>' + (feesOpen(r) ? '<span class="r-fees">' + esc(t('map_fees')) + '</span>' : '') +
+      '<span class="r-meta">' + kindTag(r) + (path ? '<span class="via">' + esc(path) + '</span>' : '') + '<span class="r-time">' + esc(about(r.total_time_minutes)) + '</span><span class="r-hops">' + esc(hopsText(r)) + '</span>' + (feesOpen(r) ? '<span class="r-fees">' + esc(t('map_fees')) + '</span>' : '') +
       '<span class="pill ' + (ind ? 'estimate' : r.state || 'live') + '" title="' + esc(note) + '">' + esc(t(ind ? 's_indic' : PILL[r.state] || 's_live')) + '</span></span>' +
-      vsCell(r, d, dec) + '</summary>' +
+      vsCell(r, d, dec) + (i ? '' : askAccess(r)) + '</summary>' +
       '<div class="r-body"><div><h4>' + esc(t('steps_h')) + '</h4>' + railHtml(r) + (r.steps.some(function (s) { return / DEX \(/.test(s.via); }) ? '<p class="why">' + esc(t('dex_note')) + '</p>' : '') + '</div>' +
-      provHtml(r, d) + aboveHtml(r, d) + openNote(r, d) + '<p class="confirm full">' + esc(t('confirm')) + '</p></div></details></li>';
+      provHtml(r, d) + aboveHtml(r, d) + openNote(r, d) + pcHtml(r, d) + '<p class="confirm full">' + esc(t('confirm')) + '</p></div></details></li>';
   }
   function pick(routes) {
     // the API's own order: it may put a simpler route before a longer one that gains almost nothing
@@ -212,6 +264,12 @@
     });
   }
   function wayId(r) { return r.steps.map(function (s, i) { return (i ? '' : s.from_currency + '.') + venue(s.via).name.replace(/[^A-Za-z0-9]+/g, '') + '.' + s.to_currency; }).join('.') + (r.kind === 'crypto' ? '' : '.app'); }
+  // the rows shown before "Show all": the first six, and in All never only one kind (the best of the other takes the last place, the order stays)
+  function firstRows(list) {
+    if (!list.length) return [];
+    var six = list.slice(0, 6), other = list.filter(function (r) { return (r.kind === 'crypto') !== (list[0].kind === 'crypto'); })[0];
+    return other && six.indexOf(other) < 0 ? six.slice(0, 5).concat(other) : six;
+  }
   function listFor(p) { return st.filter === 'crypto' ? p.cr : st.filter === 'all' ? p.all : p.tr; }
 
   // ---- the strip: every way to send on one line, the reference as a dashed mark ----
@@ -288,14 +346,13 @@
   }
 
   function tabsHtml(p) {
-    var tabs = [['transfer', 'f_transfer', p.tr.length], ['crypto', 'f_crypto', p.cr.length]];
-    if (LAB === 'all-first') tabs.push(['all', 'f_all', p.all.length]);
-    return '<div class="tabs' + (tabs.length > 2 ? ' three' : '') + '" role="tablist" aria-label="' + esc(t('filter_label')) + '">' + tabs.map(function (f) {
+    var tabs = [['all', 'f_all', p.all.length], ['transfer', 'f_transfer', p.tr.length], ['crypto', 'f_crypto', p.cr.length]];
+    return '<div class="tabs three" role="tablist" aria-label="' + esc(t('filter_label')) + '">' + tabs.map(function (f) {
       return '<button class="tab t-' + f[0] + '" role="tab" type="button" data-fl="' + f[0] + '" aria-selected="' + (st.filter === f[0]) + '"' + (f[2] ? '' : ' disabled') + '>' + esc(t(f[1])) + ' <span class="n">' + f[2] + '</span></button>';
     }).join('') + '</div>';
   }
   function explainHtml() {
-    var open = st.explainOpen != null ? st.explainOpen : !!(window.matchMedia && matchMedia('(min-width: 1000px)').matches);   // open on wide screens, one tap away on phones
+    var open = st.explainOpen != null ? st.explainOpen : st.filter === 'crypto' && !!(window.matchMedia && matchMedia('(min-width: 1000px)').matches);   // open on wide screens, one tap away on phones
     return '<details class="explain" id="explain"' + (open ? ' open' : '') + '><summary>' + esc(t('cr_h')) + '</summary><p>' + esc(t('cr_what')) + '</p><ul><li>' + esc(t('cr_1')) + '</li><li>' + esc(t('cr_2')) + '</li><li>' + esc(t('cr_3')) + '</li></ul><p>' + esc(t('cr_who')) + '</p></details>';
   }
   function teaserHtml(d, p, dec) {
@@ -316,10 +373,10 @@
     var r = st.chosen, list = listFor(p), i = list.indexOf(r); if (!r) return '';
     var cards = badges(list).map(function (b) { return [b.r, b.keys.map(function (k) { return t(k); }).join(' · ')]; });
     var arrow = function (dir, key, path) { return '<button class="step-btn" type="button" data-step="' + dir + '" aria-label="' + esc(t(key)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg></button>'; };
-    return '<div class="trip-h">' + arrow(-1, 'map_prev', 'm15 5-7 7 7 7') + '<p><strong>' + esc(routeName(r)) + '</strong><span>' + amt(r.they_receive, dec) + ' ' + esc(d.to_currency) + ' · ' + esc(about(r.total_time_minutes)) + ' · ' + esc(hopsText(r)) + (feesOpen(r) ? ' · ' + esc(t('map_fees')) : '') + '</span></p><span class="trip-n">' + (i + 1) + '/' + list.length + '</span>' + arrow(1, 'map_next', 'm9 5 7 7-7 7') + '</div>' +
-      stationsHtml(r) + '<div class="picks">' + cards.map(function (c) {
+    return '<div class="trip-h">' + arrow(-1, 'map_prev', 'm15 5-7 7 7 7') + '<p><strong>' + esc(routeName(r)) + '</strong><span>' + (st.filter === 'all' ? esc(t(r.kind === 'crypto' ? 'kind_cr' : 'kind_app')) + ' · ' : '') + amt(r.they_receive, dec) + ' ' + esc(d.to_currency) + ' · ' + esc(about(r.total_time_minutes)) + ' · ' + esc(hopsText(r)) + (feesOpen(r) ? ' · ' + esc(t('map_fees')) : '') + '</span></p><span class="trip-n">' + (i + 1) + '/' + list.length + '</span>' + arrow(1, 'map_next', 'm9 5 7 7-7 7') + '</div>' +
+      stationsHtml(r) + askAccess(r) + '<div class="picks">' + cards.map(function (c) {
         return '<button type="button" class="pick" data-r="' + d.routes.indexOf(c[0]) + '" aria-pressed="' + (c[0] === r) + '"><span>' + esc(c[1]) + '</span><strong>' + amt(c[0].they_receive, dec) + ' ' + esc(d.to_currency) + '</strong><span>' + esc(about(c[0].total_time_minutes)) + '</span></button>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + pcHtml(r, d);
   }
   function drawMap(animate) {
     var ok = st.mode === 'ok' && st.data && st.chosen, d = st.data, p = ok ? pick(d.routes) : null, M = window.CoinnectMap, fit = $('#fit'), note = $('#map-note'), msg = '';
@@ -332,6 +389,7 @@
     var dec = ok ? adec(p.all[0].they_receive) : 0;
     if (st.mode === 'empty' || st.mode === 'noexec') msg = t('map_none', { from: st.from, to: st.to });
     else if (st.mode.indexOf('err') === 0) msg = t(st.mode === 'err' ? 'err_title' : st.mode);
+    else if (st.mode === 'same') msg = t('same_cur');
     else if (st.mode === 'amount') msg = t('bad_amount');
     else { var off = [st.from, st.to].filter(function (c) { return !M.knows(c) && !M.isCrypto(c); }); if (off.length) msg = t('map_off', { code: off.join(', ') }); }
     note.textContent = msg; note.hidden = !msg; fit.classList.toggle('bare', !ok);
@@ -344,9 +402,9 @@
     if (!r || st.mode !== 'ok') return;
     var kind = r.kind === 'crypto' ? 'crypto' : 'transfer', p = pick(st.data.routes);
     st.chosen = r; st.way = wayId(r);
-    if (st.filter !== 'all' && st.filter !== kind) { st.filter = kind; st.userTab = true; st.all = listFor(p).indexOf(r) > 5; history.replaceState(null, '', url()); render(true); return; }
+    if (st.filter !== 'all' && st.filter !== kind) { st.filter = kind; st.userTab = true; st.all = firstRows(listFor(p)).indexOf(r) < 0; history.replaceState(null, '', url()); render(true); return; }
     history.replaceState(null, '', url());
-    if (listFor(p).indexOf(r) > 5 && !st.all) { st.all = true; render(true); return; }
+    if (firstRows(listFor(p)).indexOf(r) < 0 && !st.all) { st.all = true; render(true); return; }
     var id = String(st.data.routes.indexOf(r));
     Array.prototype.forEach.call(document.querySelectorAll('.route[data-r]'), function (li) {
       var on = li.dataset.r === id, sm = li.querySelector('summary'); li.classList.toggle('sel', on);
@@ -367,6 +425,8 @@
       h = box('', t('empty_title', { from: st.from, to: st.to }), t('empty_body'), '<div class="chips">' + alt + '</div>');
     } else if (st.mode === 'noexec') {
       h = head + box('', t('noexec_title', { from: st.from, to: st.to }), t('noexec_body')) + referenceHtml(st.data);
+    } else if (st.mode === 'same') {
+      h = box('error', t('same_cur'), '');
     } else if (st.mode === 'amount') {
       h = box('error', t('bad_amount'), '');
     } else if (st.mode.indexOf('err') === 0) {
@@ -374,12 +434,12 @@
       h = box('error', t(k === 'err' ? 'err_title' : k), t(k === 'err' ? 'err_body' : k + '_body', { time: st.backAt ? clock(st.backAt) : '' }), retryBtn());
     } else {
       var d = st.data, p = pick(d.routes);
-      if (st.filter !== 'all' && !listFor(p).length) st.filter = p.tr.length ? 'transfer' : 'crypto';   // nothing in this tab for the new corridor: show what exists
+      if (!listFor(p).length) st.filter = 'all';   // nothing in this tab for the new corridor: show what exists
       var full = listFor(p);
       if (st.way && !st.chosen) { st.chosen = p.all.filter(function (r) { return wayId(r) === st.way; })[0] || null; if (st.chosen && full.indexOf(st.chosen) < 0) { st.filter = st.chosen.kind === 'crypto' ? 'crypto' : 'transfer'; full = listFor(p); } }
       if (full.indexOf(st.chosen) < 0) { st.chosen = full[0]; st.way = ''; }
-      if (full.indexOf(st.chosen) > 5) st.all = true;
-      var marks = badges(full), list = st.all ? full : full.slice(0, 6), dec = adec(p.all[0].they_receive);
+      if (firstRows(full).indexOf(st.chosen) < 0) st.all = true;
+      var marks = badges(full), list = st.all ? full : firstRows(full), dec = adec(p.all[0].they_receive);
       var cachedBox = '';
       if (st.cached) {
         var c = st.cached;
@@ -391,6 +451,7 @@
         list.map(function (r, i) { return routeHtml(r, i, dec, d, marks); }).join('') + '</ol></section>';
       if (full.length > 6) h += '<p class="showall"><button class="chip" type="button" id="showall">' + esc(st.all ? t('show_less') : t('show_all', { n: full.length })) + '</button></p>';
       if (st.filter === 'transfer') h += teaserHtml(d, p, dec);
+      if (st.filter === 'all' && p.cr.length) h += explainHtml();
       h += '<p class="lead">' + lead(d, p) + '</p>' + referenceHtml(d);
     }
     el.innerHTML = h;
@@ -407,6 +468,7 @@
   }
   async function load() {
     var seq = ++st.seq;
+    if (st.from === st.to) { st.mode = 'same'; st.chosen = null; render(); history.replaceState(null, '', url()); return; }   // nothing to ask the API
     if (!(st.amount > 0)) { st.mode = 'amount'; render(); return; }
     st.mode = 'loading'; st.chosen = null; render();
     history.replaceState(null, '', url());
@@ -450,7 +512,7 @@
   }
 
   // ---- events ----
-  function set(f, to, a) { st.from = f; st.to = to; st.way = ''; if (a) st.amount = Number(a); if (!st.userTab && LAB !== 'all-first') st.filter = 'transfer'; fillForm(); load(); }
+  function set(f, to, a) { st.from = f; st.to = to; st.way = ''; if (a) st.amount = Number(a); if (!st.userTab) st.filter = 'all'; fillForm(); load(); }
   document.addEventListener('click', function (e) {
     var c = e.target.closest('.chip[data-f]');
     if (c) { set(c.dataset.f, c.dataset.t, c.dataset.a); return; }
@@ -460,13 +522,14 @@
       if (fl.closest('.teaser')) { var tb = document.querySelector('.tab[data-fl="crypto"]'); if (tb) { tb.focus(); tb.scrollIntoView({ block: 'nearest' }); } }
       return;
     }
+    var pc = e.target.closest('[data-pc]'); if (pc) { pcClick(pc); return; }
     var pk = e.target.closest('.pick[data-r]');
     if (pk) { var pid = pk.dataset.r; choosePath(st.data.routes[pid]); var again = $('.pick[data-r="' + pid + '"]'); if (again) again.focus(); return; }
     var sb = e.target.closest('[data-step]');
     if (sb) { var dir = sb.dataset.step; stepRoute(+dir); var nb = $('[data-step="' + dir + '"]'); if (nb) nb.focus(); return; }
     var row = e.target.closest('.route summary');
     if (row && st.mode === 'ok') { choosePath(st.data.routes[row.closest('.route').dataset.r]); return; }
-    if (e.target.closest('#showall')) { st.all = !st.all; if (!st.all && listFor(pick(st.data.routes)).indexOf(st.chosen) > 5) { st.chosen = null; st.way = ''; } render(); return; }
+    if (e.target.closest('#showall')) { st.all = !st.all; if (!st.all && firstRows(listFor(pick(st.data.routes))).indexOf(st.chosen) < 0) { st.chosen = null; st.way = ''; } render(); return; }
     if (e.target.closest('#retry')) { load(); return; }
   });
   function stepRoute(dir) {
@@ -482,7 +545,9 @@
     if (window.ResizeObserver) { var rz; new ResizeObserver(function () { cancelAnimationFrame(rz); rz = requestAnimationFrame(window.CoinnectMap.redraw); }).observe($('.stage')); }
   }
   document.addEventListener('toggle', function (e) { if (e.target.id === 'explain') st.explainOpen = e.target.open; }, true);
-  document.addEventListener('keydown', function (e) {   // arrow keys move between the two tabs
+  document.addEventListener('submit', function (e) { if (e.target.classList.contains('pc-form')) { e.preventDefault(); pcSubmit(e.target); } });
+  document.addEventListener('keydown', function (e) { var f = e.key === 'Escape' && e.target.closest && e.target.closest('.pc-form'); if (f) { e.stopPropagation(); f.querySelector('[data-pc="cancel"]').click(); } });
+  document.addEventListener('keydown', function (e) {   // arrow keys move between the tabs
     var tb = e.target.closest && e.target.closest('.tab'); if (!tb || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
     var all = Array.prototype.slice.call(document.querySelectorAll('.tab:not([disabled])')), i = all.indexOf(tb);
     var nx = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; if (nx) { nx.click(); var n2 = document.querySelector('.tab[data-fl="' + nx.dataset.fl + '"]'); if (n2) n2.focus(); }
