@@ -21,7 +21,7 @@ from coinnect import removed
 from coinnect.routing.engine import Edge
 from coinnect.routing.venue_terms import (
     BITSO_TAKER_DEFAULT, BITSO_TAKER_PCT, CRIPTOYA_MAX_USDT, CRIPTOYA_QUOTED_USDT,
-    GEMINI_STABLE_PCT, GEMINI_TAKER_PCT, VALR_TAKER_PCT,
+    COINBASE_STABLE_PCT, COINBASE_TAKER_PCT, GEMINI_STABLE_PCT, GEMINI_TAKER_PCT, VALR_TAKER_PCT,
 )
 
 logger = logging.getLogger(__name__)
@@ -1663,7 +1663,6 @@ async def get_uphold_edges() -> list[Edge]:
 # ── Coinbase (USD pairs) ─────────────────────────────────────────────────
 
 COINBASE_PAIRS = ["BTC-USD", "ETH-USD", "USDT-USD"]
-COINBASE_FEE = 0.60
 
 
 async def get_coinbase_edges() -> list[Edge]:
@@ -1689,7 +1688,7 @@ async def get_coinbase_edges() -> list[Edge]:
 
                     base, quote = pair.split("-")
                     spread_pct = ((ask - bid) / ask) * 100
-                    total_cost = round(COINBASE_FEE + spread_pct, 3)
+                    total_cost = round((COINBASE_STABLE_PCT if base == "USDT" else COINBASE_TAKER_PCT) + spread_pct, 3)
 
                     edges.append(Edge(
                         from_currency=base,

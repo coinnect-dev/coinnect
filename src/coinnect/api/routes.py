@@ -109,6 +109,7 @@ class StepOut(BaseModel):
 class RouteOut(BaseModel):
     rank: int
     label: str
+    access_first: bool = False    # first because we confirmed the sender can use it; another route delivers more
     total_cost_pct: float
     total_time_minutes: int
     you_send: float
@@ -273,6 +274,7 @@ async def quote(
         return RouteOut(
             rank=r.rank,
             label=r.label,
+            access_first=r.access_first,
             total_cost_pct=r.total_cost_pct,
             total_time_minutes=r.total_time_minutes,
             you_send=r.you_send,

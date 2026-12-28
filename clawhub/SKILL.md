@@ -99,7 +99,7 @@ Tools: `coinnect_quote`, `coinnect_corridors`, `coinnect_explain_route`, `coinne
 - **Open source** (MIT) — audit the code, fork it, self-host it
 - **Open data** (CC-BY 4.0) — historical rate snapshots as free CSV
 - **Multi-hop routing** — finds paths through crypto intermediaries that single-provider tools miss
-- **22+ live exchanges** — Binance, Kraken, Coinbase, OKX, Wise, and more
+- **Live exchanges and P2P markets** — Binance, Coinbase, Bitso, Luno and more, plus Wise and other services as estimates
 - **Community verification** — report real rates, earn quest rewards
 
 ## Links

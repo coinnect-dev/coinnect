@@ -1,4 +1,4 @@
-from coinnect import fusion
+from coinnect import base_rates, fusion
 
 IDX = {
     "Market rate": {("USD", "MXN"): 19.60},
@@ -57,3 +57,9 @@ def test_central_bank_of_another_country_is_not_a_reference_for_the_corridor():
     assert fusion.fuse(idx, ages, "USD", "MXN")["official"]["name"] == "Banxico FIX (MX)"
     assert "BanRep (CO)" in {s["name"] for s in fusion.fuse(idx, ages, "USD", "COP")["sources"]}
     assert fusion.belongs_to_corridor("ECB (reference)", "USD", "MXN")
+
+
+def test_a_gap_filler_already_listed_is_not_counted_twice(monkeypatch):
+    monkeypatch.setitem(base_rates._cache, "filled", {"SYP": "FloatRates"})
+    m = fusion.fuse({"FloatRates": {("USD", "SYP"): 122.0}}, {}, "USD", "SYP", usd={"SYP": 122.0})
+    assert m["n"] == 1

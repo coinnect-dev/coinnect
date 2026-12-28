@@ -151,6 +151,7 @@
     var out = [];
     if (feesOpen(r) && !aboveHtml(r, d)) out.push(missing(r));
     if (timeOpen(r)) out.push(t('time_note'));
+    if (r.steps.some(function (s) { return s.via === 'Gemini'; })) out.push(t('gemini_note'));
     return out.length ? '<p class="time-note full">' + esc(out.join(' ')) + '</p>' : '';
   }
   // in All, the kind of every way is said in words, not only by its colour
@@ -219,7 +220,7 @@
       '<span class="r-recv"><strong>' + amt(r.they_receive, dec) + '</strong>' + (i ? '' : ' <span class="r-cur">' + esc(to) + '</span>') + '</span>' +
       '<span class="r-meta">' + kindTag(r) + (path ? '<span class="via">' + esc(path) + '</span>' : '') + '<span class="r-time">' + esc(about(r.total_time_minutes)) + '</span><span class="r-hops">' + esc(hopsText(r)) + '</span>' + (feesOpen(r) ? '<span class="r-fees">' + esc(t('map_fees')) + '</span>' : '') +
       '<span class="pill ' + (ind ? 'estimate' : r.state || 'live') + '" title="' + esc(note) + '">' + esc(t(ind ? 's_indic' : PILL[r.state] || 's_live')) + '</span></span>' +
-      vsCell(r, d, dec) + (i ? '' : askAccess(r)) + '</summary>' +
+      vsCell(r, d, dec) + (r.access_first ? '<span class="r-note">' + esc(t('first_access')) + '</span>' : '') + (i ? '' : askAccess(r)) + '</summary>' +
       '<div class="r-body"><div><h4>' + esc(t('steps_h')) + '</h4>' + railHtml(r) + (r.steps.some(function (s) { return / DEX \(/.test(s.via); }) ? '<p class="why">' + esc(t('dex_note')) + '</p>' : '') + '</div>' +
       provHtml(r, d) + aboveHtml(r, d) + openNote(r, d) + pcHtml(r, d) + '<p class="confirm full">' + esc(t('confirm')) + '</p></div></details></li>';
   }

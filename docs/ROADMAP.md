@@ -4,7 +4,7 @@
 
 ## Now ✅
 
-- **10+ live data sources** — Binance, Kraken, Coinbase, Bitso, Luno, Bitstamp, Gemini, Wise, Buda.com, CoinGecko, Frankfurter (ECB)
+- **10+ live data sources** — Binance, Coinbase, Bitso, Luno, Gemini, Wise (estimate), CoinGecko, Frankfurter (ECB)
 - **19 remittance providers** with published fee estimates
 - **1,000+ routing edges** across fiat, crypto, and P2P
 - **50+ currencies** including Gulf (AED, SAR, QAR), Eastern Europe (TRY, UAH, PLN), West Africa (XOF, XAF)

@@ -7,6 +7,13 @@ Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
 ## Unreleased
 
+### Removed
+- Sources whose terms do not allow publishing their rates without permission are no longer read: Bitget, Kraken, OKX (and OKX P2P), KuCoin, HTX, Bybit, Crypto.com, Bitstamp, CoinDCX, Buda, Foxbit, TCMB, TGJU and open.er-api.com. Their prices are also dropped when another feed (CriptoYa) carries them. One list, `coinnect/removed.py`. Saved history that used them is left out when read (history, daily CSV, permalinks, quests, dataset export); nothing stored is changed. `/v1/providers/status` and `/v1/exchanges` list them under `removed`.
+- `wise.com/rates/live` is no longer read. Wise and Yellow Card are estimates.
+
+### Changed
+- Base rate: European Central Bank and Banca d'Italia through Frankfurter; a few currencies from FloatRates and fawazahmed0 (`coinnect/base_rates.py`). A currency without a rate has no estimate; 1.0 is never assumed.
+
 ### Added
 - Third tab, "All", and the default: apps, banks, crypto and P2P together in the API's order, each with its kind in words. `?tab=` links keep working.
 - Choosing the same currency twice says so, without asking the API.

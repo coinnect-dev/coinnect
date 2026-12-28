@@ -113,6 +113,21 @@ def test_sources_page_lists_each_company_with_its_terms():
     for c in removed.REMOVED:
         assert c["terms_url"] in html.replace("&amp;", "&")
     assert html.count("Our reading of their general terms") == sum(c["basis"] == removed.GENERAL for c in removed.REMOVED)
+    home = client.get("/").text
+    assert 'href="/sources#removed"' in home and "See which" in home
+
+
+def test_every_language_has_the_new_lines():
+    static = SRC / "static"
+    keys = ("rule_live", "removed_h", "removed_b", "removed_terms", "removed_gen", "removed_line", "removed_see")
+    files = sorted((static / "i18n" / "site").glob("*.js"))
+    assert len(files) == 15
+    for f in files:
+        text = f.read_text()
+        assert all(f'"{k}":' in text for k in keys), f.name
+        assert "exchangerate-api" not in text
+    js = (static / "site.js").read_text()
+    assert all(len(re.findall(rf"\b{k}: '", js)) == 2 for k in keys)
 
 
 def test_every_company_is_off_and_no_estimate_is_invented():
@@ -127,6 +142,11 @@ def test_estimate_mode_never_lets_a_live_price_back(monkeypatch):
     monkeypatch.setitem(removed.ESTIMATES, ("Kraken", "USD", "MXN"), one)
     assert removed.estimate_for("Kraken", "USD", "MXN") is one
     assert removed.is_removed("Kraken") and removed.keep_edges([edge("Kraken")]) == []
+
+
+def test_the_inclusion_rule_is_on_both_pages():
+    for path in ("/", "/sources"):
+        assert "From now on, we only add live prices from companies with a publicly available API" in client.get(path).text
 
 
 def test_status_says_removed_apart_from_failed(monkeypatch, tmp_path):
@@ -266,3 +286,15 @@ def test_a_gap_filled_rate_is_not_labelled_as_the_banks(monkeypatch):
     assert base_rates.label("USD", "MXN") == base_rates.LABEL
     assert base_rates.label("USD", "SYP") == "FloatRates"
     assert base_rates.label("MXN", "MMK") == base_rates.LABEL + " + fawazahmed0 currency-api"
+
+
+def test_the_answer_says_when_access_put_a_route_first():
+    """A route that delivers less is first only because the sender's steps are confirmed."""
+    from coinnect.routing import engine
+    best = engine.Route(1, "", 0.1, 10, 100, 1005.0, "USD", [engine.Step(1, "MXN", "USDT", "Unread", 0.1, 5, "")])
+    known = engine.Route(2, "", 0.6, 10, 100, 1000.0, "USD", [engine.Step(1, "MXN", "USDT", "Bitso", 0.6, 5, "")])
+    ordered = engine._usable_first([best, known])
+    assert ordered[0] is known and ordered[0] is not best
+    page = client.get("/").text
+    js = (SRC / "static" / "home.js").read_text()
+    assert "first_access" in js and "gemini_note" in js and "home.js?v=20261228h" in page

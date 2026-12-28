@@ -4,7 +4,7 @@ Code: `src/coinnect/fusion.py`. Shown on the page under the answer and returned 
 
 Many sources publish a reference rate for the same pair: central banks (official), the ECB and rate aggregators, our own mid-market feed. They differ by a little, and sometimes by a lot. The rule, per corridor:
 
-1. **Candidates.** Every reference source that has the pair directly, or can cross it through USD (stablecoins count as USD). open.er-api.com, which the sanity guard already reads, is one more candidate.
+1. **Candidates.** Every reference source that has the pair directly, or can cross it through USD (stablecoins count as USD). The base rate the sanity guard already reads (ECB and Banca d'Italia through Frankfurter, `coinnect/base_rates.py`) is one more candidate.
 2. **Freshness.** A source counts only if it answered recently: within 2 hours for market feeds, within 72 hours for central banks (they publish once per business day). Older answers are left out.
 3. **Which source wins.** None: the headline is the **median** of the fresh candidates, so one wrong feed cannot move it. The most recent central-bank rate is shown next to it as *official*.
 4. **Disagreement.** `spread = (max - min) / median`.

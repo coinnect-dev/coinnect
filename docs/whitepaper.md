@@ -190,7 +190,7 @@ Exchange rates refresh every 3 minutes via a background asyncio task, pulling fr
 - **Calculator** — x-rates.com
 - **Published fee tables** — remittance providers, Wise and Yellow Card included (labeled `~est.`), on a daily reference rate from the European Central Bank and Banca d'Italia through Frankfurter
 
-Companies whose terms do not allow publishing their live rates without permission are not read; see coinnect.bot/sources.
+From now on, we only add live prices from companies with a publicly available API whose terms allow it, or don't clearly forbid it. Companies whose terms do not allow publishing their live rates without permission are not read; see coinnect.bot/sources.
 
 ### 3.3 Rate history & open data
 

@@ -29,7 +29,7 @@ One route from the answer, shortened (28 December 2026; prices change all the ti
   "total_cost_pct": 0.1,
   "total_time_minutes": 30,
   "steps": [
-    { "from_currency": "USD",  "to_currency": "USDT", "via": "Okx",              "fee_pct": 0.101 },
+    { "from_currency": "USD",  "to_currency": "USDT", "via": "Binance",            "fee_pct": 0.101 },
     { "from_currency": "USDT", "to_currency": "MXN",  "via": "saldo (CriptoYa)", "fee_pct": 0.0 }
   ],
   "fees_not_included": ["bank_deposit", "bank_withdrawal", "network_transfer"]
@@ -101,7 +101,7 @@ The API is free and charges nothing. It allows 20 quotes a day without a key and
 
 ## Where the rates come from
 
-Live rates from exchanges, P2P markets and central banks, plus remittance services estimated from published fees and surveys. Each route says which kind it is. The current list, with the state of each source, is at [coinnect.bot/sources](https://coinnect.bot/sources).
+Live rates from exchanges, P2P markets and central banks, plus remittance services estimated from published fees and surveys. Each route says which kind it is. Some companies have no live prices here because their terms do not let us publish them without permission ([the list](https://coinnect.bot/sources#removed)). The current list, with the state of each source, is at [coinnect.bot/sources](https://coinnect.bot/sources).
 
 ## Status
 

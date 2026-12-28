@@ -38,6 +38,7 @@ class Route:
     they_receive: float
     they_receive_currency: str
     steps: list[Step]
+    access_first: bool = False   # first because every sender step is confirmed, though another delivers more
 
 
 @dataclass
@@ -523,6 +524,7 @@ def build_raw_and_public_quote(
     routes = _usable_first(simpler)
     for i, route in enumerate(routes):
         route.rank = i + 1
+        route.access_first = not i and route is not simpler[0]
         route.label = ("Cheapest" if route is cheapest else "Fastest" if route is fastest
                        else f"Option {i + 1}" if i else "Fewer steps" if route is simpler[0] else "Sender access confirmed")
     result.routes = routes

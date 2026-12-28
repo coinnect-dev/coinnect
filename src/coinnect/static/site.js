@@ -3,10 +3,15 @@
   var root = document.documentElement;
   var T = {
     en: {
+      first_access: 'First because we confirmed it accepts people in your country.',
+      gemini_note: 'Price for Gemini’s advanced trading screen; the simple buy costs more.',
+      rule_live: 'From now on, we only add live prices from companies with a publicly available API whose terms allow it, or don\'t clearly forbid it.',
       removed_h: 'No live prices: they don\'t allow it',
       removed_b: 'Their terms don\'t let us publish their live rates without permission. Where we show them, the number is our own estimate, not their price.',
       removed_terms: 'Terms',
       removed_gen: 'Our reading of their general terms',
+      removed_line: 'Some exchanges don\'t allow their live rates to be published.',
+      removed_see: 'See which',
       meta_title: 'Coinnect: the free open map for global money', meta_desc: 'Compare what arrives before you send money abroad. Free, no affiliate fees.',
       nav_compare: 'Compare', nav_sources: 'Sources', nav_method: 'Method', nav_api: 'API',
       h1: 'See <em>how much arrives</em> before you send money abroad',
@@ -95,10 +100,15 @@
       loading_sources: 'Loading sources', src_err: 'The source list is not available right now. Try again in a minute.'
     },
     es: {
+      first_access: 'Va primero porque confirmamos que acepta personas de tu país.',
+      gemini_note: 'Precio de la pantalla de operación avanzada de Gemini; la compra simple cuesta más.',
+      rule_live: 'A partir de ahora, solo agregamos precios en vivo de empresas con una API disponible al público cuyos términos lo permiten, o no lo prohíben claramente.',
       removed_h: 'Sin precios en vivo: no lo permiten',
       removed_b: 'Sus términos no nos dejan publicar sus precios en vivo sin permiso. Donde los mostramos, el número es nuestra propia estimación, no su precio.',
       removed_terms: 'Términos',
       removed_gen: 'Es nuestra lectura de sus términos generales',
+      removed_line: 'Algunos exchanges no permiten que se publiquen sus precios en vivo.',
+      removed_see: 'Ver cuáles',
       meta_title: 'Coinnect: el mapa abierto y gratuito del dinero global', meta_desc: 'Compara cuánto llega antes de mandar dinero a otro país. Gratis, sin comisiones de afiliados.',
       nav_compare: 'Comparar', nav_sources: 'Fuentes', nav_method: 'Método', nav_api: 'API',
       h1: 'Mira <em>cuánto llega</em> antes de mandar dinero a otro país',
@@ -195,7 +205,7 @@
   var CODES = LANGS.map(function (l) { return l[0]; });
   var RTL = { ar: 1, ur: 1 };
   var LOCALE = { 'es': 'es-MX', 'pt': 'pt-BR' };
-  var SITE_V = '2026.12.28.5';
+  var SITE_V = '2026.12.28.6';
   function pick(code) {
     if (!code) return null; code = String(code);
     if (CODES.indexOf(code) >= 0) return code;
@@ -212,19 +222,11 @@
     var qs = new URLSearchParams(location.search).get('lang'), sv = localStorage.getItem('coinnect_lang');
     lang = pick(qs) || pick(sv) || pick(navigator.language) || 'en';
   } catch (e) {}
-  // These translations still describe the sources as before 2026-12-28: English until they are redone.
-  var STALE = ['snap', 'credits', 'n_estimate', 'counted_2', 'kinds', 's_intro'];
   function loadLang(l, done) {
     if (T[l] || l === 'en') return done();
     var sc = document.createElement('script');
     sc.src = '/static/i18n/site/' + l + '.js?v=' + SITE_V;
-    sc.onload = function () {
-      if (window.SiteLocales && window.SiteLocales[l]) {
-        T[l] = window.SiteLocales[l];
-        STALE.forEach(function (k) { delete T[l][k]; });
-      }
-      done();
-    };
+    sc.onload = function () { if (window.SiteLocales && window.SiteLocales[l]) T[l] = window.SiteLocales[l]; done(); };
     sc.onerror = function () { done(); };  // missing bundle: t() falls back to English, never to a raw key
     document.head.appendChild(sc);
   }

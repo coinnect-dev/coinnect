@@ -23,8 +23,12 @@ BUDA_TAKER_PCT = 0.80      # https://www.buda.com/api/v2/markets taker_fee, coin
 BUDA_STABLE_PCT = 0.50     # same source, USDC and USDT markets
 GEMINI_TAKER_PCT = 1.20    # https://www.gemini.com/fees/activetrader-fee-schedule, first tier (0.35 was wrong)
 GEMINI_STABLE_PCT = 0.01   # same page: USDT and USDC against the dollar
+# Coinbase Advanced, US entry tier. Its pages answer 403 to us; read through search results on 2026-12-28.
+COINBASE_TAKER_PCT = 0.90   # https://www.coinbase.com/advanced-vip, first row (0.60 was wrong)
+COINBASE_STABLE_PCT = 0.01  # https://help.coinbase.com/en/exchange/trading-and-funding/exchange-fees says 0.0045 for stable pairs; others report up to 0.01
 
 SOURCES = {
+    "coinbase": "https://www.coinbase.com/advanced-vip (seen through a search result, 2026-12-28)",
     "gemini": "https://www.gemini.com/fees/activetrader-fee-schedule",
     "kraken": "https://www.kraken.com/pro/fees",
     "mexc": "https://api.mexc.com/api/v3/exchangeInfo (takerCommission of each market)",

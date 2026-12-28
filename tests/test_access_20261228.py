@@ -112,3 +112,20 @@ def test_gemini_reads_its_stablecoin_markets_at_their_own_fee(monkeypatch):
     fees = {e.to_currency: e.fee_pct for e in asyncio.run(da.get_gemini_edges()) if e.from_currency == "USD"}
     da._gemini_cache["edges"] = []
     assert fees == {"BTC": 1.2, "ETH": 1.2, "USDT": 0.01, "USDC": 0.01}
+
+
+def test_coinbase_charges_stablecoins_and_coins_differently(monkeypatch):
+    class R:
+        def raise_for_status(self): ...
+        def json(self): return {"bid": "1", "ask": "1"}
+
+    class C:
+        def __init__(self, *a, **k): ...
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): ...
+        async def get(self, *a, **k): return R()
+    monkeypatch.setattr(da.httpx, "AsyncClient", C)
+    monkeypatch.setitem(da._coinbase_cache, "edges", [])
+    fees = {e.to_currency: e.fee_pct for e in asyncio.run(da.get_coinbase_edges()) if e.from_currency == "USD"}
+    da._coinbase_cache["edges"] = []
+    assert fees == {"BTC": 0.9, "ETH": 0.9, "USDT": 0.01}

@@ -110,8 +110,10 @@ def fuse(idx: dict, ages: dict[str, float | None], from_: str, to: str,
     if usd:
         a = 1.0 if f == "USD" else usd.get(f)
         b = 1.0 if t == "USD" else usd.get(t)
-        if a and b and (er_age is None or er_age <= MARKET_MAX_AGE_S):
-            cands.append({"name": base_rates.label(f, t), "rate": b / a, "age_seconds": er_age, "official": False})
+        name = base_rates.label(f, t)
+        fresh = er_age is None or er_age <= MARKET_MAX_AGE_S
+        if a and b and fresh and name not in {c["name"] for c in cands}:  # a gap filler is not counted twice
+            cands.append({"name": name, "rate": b / a, "age_seconds": er_age, "official": False})
     if not cands:
         return None
     rates = [c["rate"] for c in cands]
