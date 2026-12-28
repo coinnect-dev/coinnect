@@ -13,6 +13,8 @@ import sqlite3
 from datetime import datetime, UTC
 from pathlib import Path
 
+from coinnect import removed
+
 logger = logging.getLogger(__name__)
 
 _REPO_ROOT = Path(__file__).parent.parent.parent.parent
@@ -387,10 +389,10 @@ def get_rate_reports(
 # ── Quests (bounty board) ──────────────────────────────────────────────────
 
 LIVE_PROVIDERS = {
-    'Binance', 'Kraken', 'Coinbase', 'OKX', 'Bybit', 'KuCoin', 'Gate', 'Bitget',
-    'MEXC', 'HTX', 'Crypto.com', 'Luno', 'Bitstamp', 'Gemini', 'Bithumb', 'Bitflyer',
-    'BtcTurk', 'IndependentReserve', 'WhiteBIT', 'Exmo', 'Wise', 'Buda', 'VALR',
-    'CoinDCX', 'WazirX', 'SatoshiTango', 'Bitso',
+    'Binance', 'Coinbase', 'Gate',
+    'MEXC', 'Luno', 'Gemini', 'Bithumb', 'Bitflyer',
+    'BtcTurk', 'IndependentReserve', 'WhiteBIT', 'Exmo', 'Wise', 'VALR',
+    'WazirX', 'SatoshiTango', 'Bitso',
 }
 
 
@@ -448,7 +450,7 @@ def generate_quests() -> int:
                 via = route.get("via", "")
                 # Extract base provider name (first in chain)
                 provider = via.split("+")[0].strip() if via else ""
-                if not provider or provider in LIVE_PROVIDERS:
+                if not provider or provider in LIVE_PROVIDERS or removed.is_removed(via):
                     continue
 
                 # Check if open quest already exists for this corridor+provider
@@ -478,9 +480,8 @@ def get_open_quests(limit: int = 20) -> list[dict]:
             FROM quests
             WHERE status='open'
             ORDER BY created_at DESC
-            LIMIT ?
-        """, (limit,)).fetchall()
-        return [dict(r) for r in rows]
+        """).fetchall()
+        return [dict(r) for r in rows if not removed.is_removed(r["provider"])][:limit]
 
 
 def claim_quest(quest_id: int, report_id: int, claimer: str) -> bool:

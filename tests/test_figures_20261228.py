@@ -120,14 +120,11 @@ def test_kraken_has_two_schedules():
     assert {fee(b, q) for b, q in (("USDC", "EUR"), ("USDT", "USD"), ("USDC", "USDT"), ("EUR", "USD"), ("GBP", "USD"))} == {0.20}
     # a coin on either side is the crypto schedule, also when the currency is the base
     assert {fee(b, q) for b, q in (("BTC", "EUR"), ("ETH", "USDT"), ("ETH", "BTC"), ("EUR", "BTC"), ("USD", "ETH"))} == {0.80}
-    assert {e.fee_pct for e in _fetch("kraken", {"USDC/EUR": {"bid": 1.0, "ask": 1.0}}, None)} == {0.2}
 
 
-def test_bitso_foxbit_and_mercado_carry_their_taker_fee():
+def test_bitso_and_mercado_carry_their_taker_fee():
     b = ns.bitso_extra_edges_from({"payload": [{"book": "usdt_mxn", "bid": "20", "ask": "20"}, {"book": "usdt_ars", "bid": "20", "ask": "20"}]})
     assert [e.fee_pct for e in b] == [0.78, 0.78, 0.6, 0.6]
-    f = ns.foxbit_edges_from({"data": [{"market_symbol": "usdtbrl", "best": {"ask": {"price": "5"}, "bid": {"price": "5"}}}]})
-    assert {e.fee_pct for e in f} == {0.5}
     assert ns.MERCADO_FEE_PCT == 0.70
 
 

@@ -1,10 +1,9 @@
 """Sources that returned nothing for weeks (task c83b4fd0): Bybit, WhiteBIT and the Turkish central bank answer again."""
 import asyncio
-import ssl
 
 import ccxt.async_support as ccxt
 
-from coinnect.exchanges import ccxt_adapter, direct_api_adapter
+from coinnect.exchanges import ccxt_adapter
 
 
 def test_whitebit_reads_bid_and_ask_from_the_v1_ticker(monkeypatch):
@@ -22,20 +21,3 @@ def test_whitebit_reads_bid_and_ask_from_the_v1_ticker(monkeypatch):
     assert edges[1].exchange_rate == 1 / 0.9364
 
 
-def test_bybit_is_asked_for_spot_not_perpetuals(monkeypatch):
-    seen = {}
-
-    async def fetch_tickers(self, *a, **k):
-        seen.update(self.options)
-        return {"BTC/USDT": {"bid": 100.0, "ask": 101.0}, "BTC/USDT:USDT": {"bid": 100.0, "ask": 101.0}}
-    monkeypatch.setattr(ccxt.bybit, "fetch_tickers", fetch_tickers)
-    edges = asyncio.run(ccxt_adapter.fetch_edges_from_exchange("bybit", ccxt_adapter.SUPPORTED_EXCHANGES["bybit"]))
-    assert seen["defaultType"] == "spot" and seen["fetchMarkets"]["types"] == ["spot"]
-    assert [(e.from_currency, e.to_currency) for e in edges] == [("BTC", "USDT"), ("USDT", "BTC")]
-
-
-def test_tcmb_context_still_verifies_the_chain():
-    ctx = direct_api_adapter._tcmb_ssl_context()
-    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
-    names = [dict(x[0] for x in c["subject"]).get("commonName") for c in ctx.get_ca_certs()]
-    assert "GeoTrust EV RSA CA G2" in names

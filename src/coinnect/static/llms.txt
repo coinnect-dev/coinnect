@@ -13,6 +13,7 @@ The corridor and adapter graph is public and free. Anyone can query rates, disco
 - Quote: GET /v1/quote?from=USD&to=MXN&amount=500 — ranked routes with fees and times
 - Corridors: GET /v1/corridors — all supported currency pairs
 - Exchanges: GET /v1/exchanges — all integrated providers
+- Sources: GET /v1/providers/status — state of each source; `removed` lists the companies whose terms do not allow publishing their live rates, each with its mode (off: nothing shown) and the reason
 - History: GET /v1/history — historical rate data
 - Health: GET /v1/health — API status
 - Verify: POST /v1/verify — report a real exchange rate you observed

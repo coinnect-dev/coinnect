@@ -76,9 +76,9 @@ Coinnect aggregates real-time pricing from exchanges, calculates all viable rout
     "total_cost_pct": 0.76,
     "total_time_minutes": 60,
     "steps": [
-      {"from": "INR",  "to": "USDT", "via": "CoinDCX",  "fee_pct": 0.5},
+      {"from": "INR",  "to": "USDT", "via": "WazirX",   "fee_pct": 0.5},
       {"from": "USDT", "to": "BTC",  "via": "MEXC",     "fee_pct": 0.1},
-      {"from": "BTC",  "to": "GBP",  "via": "Kraken",   "fee_pct": 0.16}
+      {"from": "BTC",  "to": "GBP",  "via": "Coinbase", "fee_pct": 0.16}
     ],
     "you_send": 50000,
     "they_receive": 397,
@@ -162,7 +162,7 @@ The engine models the global money transfer landscape as a **weighted directed g
 
 Two-phase approach:
 1. **Direct routes** — all single-step provider edges for the corridor, ranked by cost.
-2. **Multi-hop routes** — two Dijkstra passes (cost-optimized, time-optimized) find paths up to **4 hops**, like: INR → USDT (CoinDCX, 0.5%) → BTC (MEXC, 0.1%) → GBP (Kraken, 0.16%) = 0.76% total — **73% cheaper** than a direct Wise transfer at 2.8%.
+2. **Multi-hop routes** — two Dijkstra passes (cost-optimized, time-optimized) find paths up to **4 hops**, like: INR → USDT (WazirX, 0.5%) → BTC (MEXC, 0.1%) → GBP (Coinbase, 0.16%) = 0.76% total — **73% cheaper** than a direct Wise transfer at 2.8%.
 
 #### Bridge edges
 
@@ -182,14 +182,16 @@ Results are merged, deduplicated by path signature, and returned as up to 30 ran
 
 Exchange rates refresh every 3 minutes via a background asyncio task, pulling from 30+ live data sources:
 
-- **CCXT (21 exchanges)** — live order book data from Binance, Kraken, Coinbase, OKX, Bybit, KuCoin, Gate, Bitget, MEXC, HTX, Crypto.com, Luno, Bitstamp, Gemini, Bithumb, Bitflyer, BtcTurk, IndependentReserve, WhiteBIT
+- **CCXT** — order book data from Binance, Gate, MEXC, Luno, BtcTurk, WhiteBIT, Bitvavo, Indodax and Bitso
 - **Binance P2P (live)** — real-time P2P USDT rates for 12 emerging market currencies (MXN, ARS, NGN, COP, VES, BRL, KES, GHS, PKR, BDT, TRY, UAH)
 - **Wise API** — live fiat rates for 80+ currencies
-- **Direct exchange APIs** — Bitso (LatAm), Buda (Chile/Colombia/Peru), VALR (South Africa), CoinDCX (India), WazirX (India), SatoshiTango (Argentina)
-- **Central bank official rates (9)** — BCB (Brazil), TRM (Colombia), Bluelytics (Argentina), TCMB (Turkey), NBP (Poland), CNB (Czech Republic), NBU (Ukraine), NBG (Georgia), BOI (Israel), BNR (Romania)
+- **Direct exchange APIs** — Bitso (LatAm), VALR (South Africa), WazirX (India), SatoshiTango (Argentina)
+- **Central bank official rates** — BCB (Brazil), TRM (Colombia), Bluelytics (Argentina), NBP (Poland), CNB (Czech Republic), NBU (Ukraine), NBG (Georgia), BOI (Israel), BNR (Romania)
 - **Reference rates** — CoinGecko, Yadio (LatAm P2P), Frankfurter (ECB), FloatRates, CurrencyAPI, CriptoYa (Argentina)
 - **Calculator** — x-rates.com
 - **Published fee tables** — 21 remittance providers (labeled `~est.`)
+
+Companies whose terms do not allow publishing their live rates without permission are not read; see coinnect.bot/sources.
 
 ### 3.3 Rate history & open data
 
@@ -357,15 +359,15 @@ Providers without a live public API are included with fees from published pricin
 
 ### 6.1 Integrated providers (March 2026)
 
-**Crypto exchanges (21 live via CCXT):** Binance, Kraken, Coinbase, OKX, Bybit, KuCoin, Gate, Bitget, MEXC, HTX, Crypto.com, Luno, Bitstamp, Gemini, Bithumb, Bitflyer, BtcTurk, IndependentReserve, WhiteBIT
+**Crypto exchanges:** Binance, Coinbase, Gate, MEXC, Luno, Gemini, Bithumb, Bitflyer, BtcTurk, IndependentReserve, WhiteBIT
 
-**Crypto exchanges (live via direct API):** Bitso (LatAm), Buda (Chile/Colombia/Peru), VALR (South Africa), CoinDCX (India), WazirX (India), SatoshiTango (Argentina)
+**Crypto exchanges (live via direct API):** Bitso (LatAm), VALR (South Africa), WazirX (India), SatoshiTango (Argentina)
 
 **P2P live rates:** Binance P2P (12 emerging market currencies: MXN, ARS, NGN, COP, VES, BRL, KES, GHS, PKR, BDT, TRY, UAH), Yadio (LatAm P2P)
 
 **Fiat transfer (live API):** Wise (80+ currencies)
 
-**Central bank official rates (9):** BCB (Brazil), TRM (Colombia), Bluelytics (Argentina blue rate), TCMB (Turkey), NBP (Poland), CNB (Czech Republic), NBU (Ukraine), NBG (Georgia), BOI (Israel), BNR (Romania)
+**Central bank official rates (9):** BCB (Brazil), TRM (Colombia), Bluelytics (Argentina blue rate), NBP (Poland), CNB (Czech Republic), NBU (Ukraine), NBG (Georgia), BOI (Israel), BNR (Romania)
 
 **Reference rates:** CoinGecko, Frankfurter (ECB), FloatRates, CurrencyAPI, CriptoYa (Argentina), x-rates.com
 
@@ -435,7 +437,7 @@ Coinnect does not collect personal information. Quote requests include only curr
 
 | Phase | Focus |
 |-------|-------|
-| Now | 21 CCXT exchanges, 21 remittance providers, 9 central banks, quests, MCP, Telegram bot, 50+ SEO pages, Hugging Face dataset |
+| Now | CCXT exchanges, remittance providers, central banks, quests, MCP, Telegram bot, 50+ SEO pages, Hugging Face dataset |
 | Next | More live-rate providers, community verification at scale, delivery method filters |
 | Later | MTP ([mtp.bot](https://mtp.bot)), Stellar anchors, SDKs |
 

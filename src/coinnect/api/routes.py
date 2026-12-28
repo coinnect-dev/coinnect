@@ -17,6 +17,7 @@ from fastapi import APIRouter, Query, HTTPException, Header, Request, Response
 from pydantic import BaseModel, Field
 
 from coinnect import alerts
+from coinnect import removed
 from coinnect.exchanges.ccxt_adapter import SUPPORTED_EXCHANGES
 from coinnect.net import client_ip as _get_client_ip
 from coinnect.routing import venue_terms
@@ -310,7 +311,8 @@ async def exchanges():
         ] + [
             {"name": "Wise", "type": "fiat_transfer", "api": "wise"},
             {"name": "Yellow Card", "type": "crypto_to_fiat", "api": "yellowcard", "region": "Africa"},
-        ]
+        ],
+        "removed": list(removed.REMOVED),
     }
 
 
@@ -320,20 +322,19 @@ async def providers_status():
     from coinnect.main import get_cached_edges
     import time
     from coinnect.exchanges.direct_api_adapter import (
-        _bitso_cache, _buda_cache, _coingecko_cache, _valr_cache,
-        _coindcx_cache, _wazirx_cache, _satoshitango_cache,
+        _bitso_cache, _coingecko_cache, _valr_cache,
+        _wazirx_cache, _satoshitango_cache,
         _floatrates_cache, _yadio_cache, _bluelytics_cache,
         _criptoya_cache, _bcb_cache, _banxico_cache, _trm_cache,
         _frankfurter_cache, _currencyapi_cache, _binance_p2p_cache,
         _uphold_cache, _banguat_cache, _bcrp_cache,
     )
-    from coinnect.exchanges.wise_adapter import _wise_rate_cache, _rate_cache as _wise_fx_cache
 
     now = time.monotonic()
     # Map provider name → cache timestamp
     cache_map = {
-        'Bitso': _bitso_cache, 'Buda': _buda_cache, 'CoinGecko (market)': _coingecko_cache,
-        'VALR': _valr_cache, 'CoinDCX': _coindcx_cache, 'WazirX': _wazirx_cache,
+        'Bitso': _bitso_cache, 'CoinGecko (market)': _coingecko_cache,
+        'VALR': _valr_cache, 'WazirX': _wazirx_cache,
         'SatoshiTango': _satoshitango_cache, 'FloatRates': _floatrates_cache,
         'Yadio (P2P)': _yadio_cache, 'Bluelytics (AR)': _bluelytics_cache,
         'CriptoYa': _criptoya_cache, 'BCB PTAX (BR)': _bcb_cache,
@@ -347,7 +348,7 @@ async def providers_status():
 
     edges = get_cached_edges()
     if not edges:
-        return {"providers": [], "sources": source_health.report()}
+        return {"providers": [], "sources": source_health.report(), "removed": list(removed.REMOVED)}
 
     providers: dict[str, dict] = {}
     for e in edges:
@@ -404,7 +405,7 @@ async def providers_status():
         + [{"name": n, "why": why} for n, why in annotate.KNOWN_OFF.items() if n not in answering and n not in present]
     )
     return {"providers": allp, "total_edges": len(edges), "summary": summary,
-            "sources": source_health.report()}
+            "sources": source_health.report(), "removed": list(removed.REMOVED)}
 
 
 @router.get("/corridors", summary="List active currency corridors")
@@ -414,13 +415,13 @@ async def corridors():
         "corridors": [
             {"from": "USD", "to": "MXN", "via": ["Wise", "Coinbase+USDC+Bitso", "SPEI"]},
             {"from": "USD", "to": "BRL", "via": ["Wise", "Coinbase+USDC", "PIX"]},
-            {"from": "USD", "to": "NGN", "via": ["Coinbase+USDC+Yellow Card", "Kraken+USDC+Yellow Card", "Wise"]},
+            {"from": "USD", "to": "NGN", "via": ["Coinbase+USDC+Yellow Card", "Wise"]},
             {"from": "USD", "to": "KES", "via": ["Coinbase+USDC+Yellow Card", "Wise"]},
             {"from": "USD", "to": "GHS", "via": ["Coinbase+USDC+Yellow Card", "Wise"]},
             {"from": "USD", "to": "PHP", "via": ["Wise", "Binance+USDC"]},
             {"from": "USD", "to": "INR", "via": ["Wise", "Coinbase+USDC"]},
             {"from": "USD", "to": "ARS", "via": ["Binance+USDC", "Wise"]},
-            {"from": "EUR", "to": "USD", "via": ["Wise", "Kraken"]},
+            {"from": "EUR", "to": "USD", "via": ["Wise"]},
             {"from": "MXN", "to": "USD", "via": ["Wise", "Bitso+USDC"]},
         ]
     }
@@ -497,7 +498,7 @@ async def snapshot_daily(
     Publish the data: cite as Coinnect Open Rate Data (coinnect.bot).
     """
     import io, csv
-    from coinnect.db.history import DB_PATH, _connect, _normalize_ts
+    from coinnect.db.history import DB_PATH, REMOVED_NOTE, _connect, _normalize_ts
 
     if date:
         try:
@@ -514,12 +515,12 @@ async def snapshot_daily(
             SELECT captured_at, from_currency, to_currency, amount,
                    best_cost_pct, best_time_min, they_receive, best_via
             FROM rate_snapshots
-            WHERE substr({ts}, 1, 10) = ?
+            WHERE substr({ts}, 1, 10) = ? AND shown(best_via)
             ORDER BY captured_at ASC
         """, (day,)).fetchall()
 
     if not rows:
-        raise HTTPException(404, f"No data for {day} yet. Snapshots are captured every 5 minutes for key corridors.")
+        raise HTTPException(404, f"No data for {day} yet. Snapshots are captured every 5 minutes for key corridors. {REMOVED_NOTE}")
 
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -540,12 +541,13 @@ async def snapshot_daily(
 @router.get("/snapshot/meta", summary="Available daily snapshots — open data")
 async def snapshot_meta():
     """List available dates with row counts. Use with /v1/snapshot/daily?date=YYYY-MM-DD."""
-    from coinnect.db.history import SERIES_NOTE, _connect, _normalize_ts
+    from coinnect.db.history import REMOVED_NOTE, SERIES_NOTE, _connect, _normalize_ts
     ts = _normalize_ts("captured_at")
     with _connect() as conn:
         rows = conn.execute(f"""
             SELECT substr({ts}, 1, 10) as day, COUNT(*) as rows
             FROM rate_snapshots
+            WHERE shown(best_via)
             GROUP BY day
             ORDER BY day DESC
             LIMIT 90
@@ -557,6 +559,7 @@ async def snapshot_meta():
         "cite_as": "Coinnect (coinnect.bot) Open Rate Data",
         "download": "/v1/snapshot/daily?date=YYYY-MM-DD",
         "series_note": SERIES_NOTE,
+        "removed_note": REMOVED_NOTE,
         "available_days": [{"date": r["day"], "rows": r["rows"]} for r in rows],
     }
 

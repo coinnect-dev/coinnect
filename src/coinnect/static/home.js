@@ -33,7 +33,7 @@
   }
 
   // last good answer per corridor, kept in this browser so a used-up quota shows it, not an empty page
-  var CK = 'coinnect_last_';
+  var CK = 'coinnect_last_v2_';   // 2: answers saved before 2026-12-28 can name companies we no longer show
   function saveLast(d) { try { localStorage.setItem(CK + d.from_currency + '_' + d.to_currency, JSON.stringify({ ts: Date.now(), data: d })); } catch (e) {} }
   function loadLast(f, to) { try { var v = JSON.parse(localStorage.getItem(CK + f + '_' + to) || 'null'); return v && v.data && v.data.routes && v.data.routes.length && Date.now() - v.ts < 864e5 ? v : null; /* nothing older than 24 h */ } catch (e) { return null; } }
   function clock(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
@@ -559,7 +559,7 @@
   $('#qform').addEventListener('submit', function (e) { e.preventDefault(); });
 
   // search over currencies and countries
-  var qi = $('#q'), sug = $('#sug'), sel = -1, shown = [];
+  var qi = $('#q'), sug = $('#sug'), sel = -1, shown = [], removedList = [];
   function suggestions(v) {
     v = v.trim().toLowerCase(); if (!v) return [];
     var out = [];
@@ -568,14 +568,16 @@
       var base = st.from === c.code ? 'USD' : st.from;
       if (base !== c.code) { out.push({ f: base, to: c.code }); out.push({ f: c.code, to: base }); }
     });
+    // the name of a company we do not show: say so and link to why
+    if (!out.length && v.length > 2) removedList.forEach(function (c) { if (c.name.toLowerCase().indexOf(v) > -1) out.push({ removed: c.name }); });
     return out.slice(0, 8);
   }
   function renderSug(list) {
     shown = list; sel = -1;
-    sug.innerHTML = list.map(function (it, i) { return '<li role="option" data-i="' + i + '"><b>' + esc(it.f + ' → ' + it.to) + '</b><span>' + esc(label(it.f, it.to)) + '</span></li>'; }).join('');
+    sug.innerHTML = list.map(function (it, i) { if (it.removed) return '<li role="option" data-i="' + i + '"><b>' + esc(it.removed) + '</b><span>' + esc(t('removed_h')) + '</span></li>'; return '<li role="option" data-i="' + i + '"><b>' + esc(it.f + ' → ' + it.to) + '</b><span>' + esc(label(it.f, it.to)) + '</span></li>'; }).join('');
     sug.hidden = !list.length; qi.setAttribute('aria-expanded', list.length ? 'true' : 'false');
   }
-  function choose(i) { if (!shown[i]) return; set(shown[i].f, shown[i].to); qi.value = ''; renderSug([]); }
+  function choose(i) { if (!shown[i]) return; if (shown[i].removed) { location.href = '/sources#removed'; return; } set(shown[i].f, shown[i].to); qi.value = ''; renderSug([]); }
   qi.addEventListener('input', function () { renderSug(suggestions(qi.value)); });
   qi.addEventListener('keydown', function (e) {
     var o = sug.querySelectorAll('li');
@@ -590,6 +592,7 @@
   function loadSources() {
     var box = $('#srcbox');
     window.CoinnectSources.load().then(function (d) {
+      removedList = d.removed || [];
       var s = d.summary || {}, live = (s.live_fresh || 0), tot = live + (s.live_stale || 0);
       $('#f-live').textContent = t('of', { a: live, b: tot });
       $('#f-est').textContent = t('providers', { n: s.estimates || 0 });

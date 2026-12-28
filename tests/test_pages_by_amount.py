@@ -78,7 +78,7 @@ def test_provider_page_says_when_and_what_kind(client):
     assert "Last live price: <time datetime=\"2026-12-24T" in seo_pages.generate_exchange_page("gate-io")
     assert "Estimate, not a live quote" in seo_pages.generate_exchange_page("ria-money-transfer")
     assert "a table we keep by hand" in seo_pages.generate_exchange_page("wise")
-    assert "since the last restart" in seo_pages.generate_exchange_page("bybit")
+    assert "since the last restart" in seo_pages.generate_exchange_page("mexc")
 
 
 def _app_and_exchange(monkeypatch, exchange_rate):

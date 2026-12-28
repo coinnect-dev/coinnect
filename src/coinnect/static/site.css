@@ -350,3 +350,9 @@ nav.bottom-nav a[aria-current="true"]::before { content: ""; position: absolute;
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation: none !important; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* companies whose terms do not let us publish their rates */
+.removed-line { color: var(--dim); font-size: var(--t-small); margin: 14px 0 0; }
+.removed-line a, .rlist a { display: inline-flex; min-height: 44px; align-items: center; color: inherit; text-decoration: underline; }
+.removed { margin-top: 32px; scroll-margin-top: 72px; }
+.slist.rlist li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; border-bottom: 1px solid var(--line); }
+.rlist .sd { flex-basis: 100%; padding-bottom: 4px; }

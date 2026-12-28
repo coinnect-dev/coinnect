@@ -111,7 +111,7 @@
   <rect x="500" y="96" width="170" height="96" rx="10" fill="#1a2234" stroke="#f59e0b" stroke-width="1.5"/>
   <text x="585" y="116" text-anchor="middle" font-size="11" font-weight="600" fill="#fbbf24">CCXT (live rates)</text>
   <text x="515" y="134" font-size="9" fill="#94a3b8">• Binance — global USDC/USDT</text>
-  <text x="515" y="148" font-size="9" fill="#94a3b8">• Kraken — USD / EUR anchor</text>
+  <text x="515" y="148" font-size="9" fill="#94a3b8">• Bitvavo — EUR anchor</text>
   <text x="515" y="162" font-size="9" fill="#94a3b8">• Coinbase — regulated US</text>
   <text x="515" y="176" font-size="9" fill="#94a3b8">• Bitso — MXN / ARS / BRL</text>
 

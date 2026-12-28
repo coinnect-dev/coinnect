@@ -12,12 +12,16 @@ import io
 import csv
 import json
 import sqlite3
+import sys
 import logging
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("hf-upload")
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+from coinnect import removed  # noqa: E402
 
 DB_PATH = Path(__file__).parent.parent / "data" / "history.db"
 HF_TOKEN = os.environ.get("HF_TOKEN")
@@ -43,6 +47,9 @@ def export_day_csv(date_str: str) -> str | None:
     finally:
         conn.close()
 
+    # saved history stays on disk; what used a removed company is not published
+    rows = [r for r in rows if not removed.is_removed(r["best_via"])]
+
     if not rows:
         logger.info(f"No data for {date_str}")
         return None
@@ -65,12 +72,12 @@ def export_day_csv(date_str: str) -> str | None:
                  "rank", "provider", "cost_pct", "they_receive", "has_public_api",
                  "accuracy_score"])
 
-    LIVE_EXCHANGES = {'Binance','Kraken','Coinbase','OKX','Bybit','KuCoin','Gate','Bitget',
-        'MEXC','HTX','Crypto.com','Luno','Bitstamp','Gemini','Bithumb','Bitflyer',
-        'BtcTurk','IndependentReserve','WhiteBIT','Bitso','Buda',
-        'VALR','CoinDCX','WazirX','SatoshiTango','Binance P2P (live)','Uphold'}
+    LIVE_EXCHANGES = {'Binance','Coinbase','Gate',
+        'MEXC','Luno','Gemini','Bithumb','Bitflyer',
+        'BtcTurk','IndependentReserve','WhiteBIT','Bitso',
+        'VALR','WazirX','SatoshiTango','Binance P2P (live)','Uphold'}
     LIVE_FX = {'Wise'}
-    CENTRAL_BANKS = {'BCB PTAX (BR)','TRM (CO)','Bluelytics (AR)','TCMB (TR)',
+    CENTRAL_BANKS = {'BCB PTAX (BR)','TRM (CO)','Bluelytics (AR)',
         'NBP (PL)','CNB (CZ)','NBU (UA)','NBG (GE)','BOI (IL)','BNR (RO)','NRB (NP)'}
     P2P_MONITORS = {'Binance P2P','Yadio (P2P)'}
 
@@ -96,6 +103,8 @@ def export_day_csv(date_str: str) -> str | None:
             continue
         for route in routes:
             via = route.get("via", "")
+            if removed.is_removed(via):
+                continue
             has_api = any(p in via for p in LIVE_EXCHANGES | LIVE_FX)
             score = accuracy_score(via)
             dw.writerow([

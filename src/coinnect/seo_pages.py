@@ -5,6 +5,7 @@ Generates lightweight HTML with inline CSS, JSON-LD structured data, OG tags,
 canonical URLs, and hreflang tags. No JavaScript required to render content.
 """
 
+from coinnect import removed
 from coinnect import REFRESH_INTERVAL_S, alerts
 import html
 import json
@@ -630,7 +631,7 @@ def render_corridor_page(
     methodology_html = (
         '<div class="card">\n'
         '<h2>How we calculate these rates</h2>\n'
-        '<p>Coinnect pulls live rates from exchange APIs (Binance, Kraken, Coinbase, Wise, and others) '
+        '<p>Coinnect pulls live rates from exchange APIs (Binance, Coinbase, Bitso and others) '
         'every 5 minutes. For providers without live APIs, we use published fee schedules verified '
         'quarterly against World Bank data. Total cost includes exchange rate markup + transfer fees. '
         'Routes are ranked by total cost to the recipient &mdash; never by partnerships or commissions. '
@@ -808,7 +809,7 @@ def render_country_page(
     methodology_html = (
         '<div class="card">\n'
         '<h2>How we calculate these rates</h2>\n'
-        '<p>Coinnect pulls live rates from exchange APIs (Binance, Kraken, Coinbase, Wise, and others) '
+        '<p>Coinnect pulls live rates from exchange APIs (Binance, Coinbase, Bitso and others) '
         'every 5 minutes. For providers without live APIs, we use published fee schedules verified '
         'quarterly against World Bank data. Total cost includes exchange rate markup + transfer fees. '
         'Routes are ranked by total cost to the recipient &mdash; never by partnerships or commissions. '
@@ -1032,6 +1033,8 @@ def generate_sitemap_xml() -> str:
         with open(_profiles_path) as _f:
             _exchange_data = _json.load(_f)
         for _ex in _exchange_data.get("exchanges", []):
+            if removed.is_removed(_ex["slug"]):
+                continue
             urls.append((f"https://coinnect.bot/exchange/{_ex['slug']}", "weekly", "0.7"))
     except Exception:
         pass
@@ -1082,6 +1085,9 @@ def _find_exchange(slug: str) -> dict | None:
 _PROFILE_VIA = {"gate-io": "Gate", "ria-money-transfer": "Ria"}
 
 
+NOT_SHOWN = "Its terms don't let us publish its live rates without permission, so we show none of them."
+
+
 def _plain(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
@@ -1090,6 +1096,9 @@ def _last_verified_html(exchange: dict) -> str:
     """When we last had a price from this provider, and what kind of price it is."""
     from coinnect import freshness
 
+    if removed.is_removed(exchange["slug"]):
+        return (f'<div class="card"><h3 style="margin-top:0">Why is there no live price here?</h3><p>{NOT_SHOWN}</p>'
+                '<p><a href="/sources#removed">See which companies, with a link to their terms</a></p></div>')
     names = {_plain(_PROFILE_VIA.get(exchange["slug"], n)) for n in (exchange["slug"], exchange["name"])}
     row = next((r for r in freshness.snapshot()["providers"] if _plain(r["name"]) in names), None)
     if row is None:
@@ -1147,6 +1156,9 @@ def generate_exchange_page(slug: str) -> str | None:
         "planned": ("badge-gray", "Planned"),
     }
     badge_cls, badge_label = status_map.get(status, ("badge-gray", "Unknown"))
+    gone = removed.is_removed(slug)
+    if gone:
+        badge_cls, badge_label, data_source = "badge-gray", "No live price", ""
 
     # Regulation list
     regulated = exchange.get("regulated_in", [])
@@ -1178,6 +1190,11 @@ def generate_exchange_page(slug: str) -> str | None:
     api_docs_html = ""
     if api_docs:
         api_docs_html = f'<p style="font-size:.88rem"><span style="color:var(--dim)">API docs:</span> <a href="{api_docs}" target="_blank" rel="noopener" style="color:var(--brand)">{api_docs}</a></p>'
+
+    cta_html = "" if gone else f'''  <div class="card" style="text-align:center">
+    <p style="font-size:1.05rem;font-weight:600;margin-bottom:.5rem">See {name} rates on Coinnect</p>
+    <p><a href="/" class="cta" style="display:inline-block;padding:.6rem 1.5rem;font-size:1rem">Compare rates now</a></p>
+  </div>'''
 
     path = f"/exchange/{slug}"
     canonical = f"{BASE_URL}{path}"
@@ -1270,10 +1287,7 @@ def generate_exchange_page(slug: str) -> str | None:
   {regulated_html}
   {facts_html}
 
-  <div class="card" style="text-align:center">
-    <p style="font-size:1.05rem;font-weight:600;margin-bottom:.5rem">See {name} rates on Coinnect</p>
-    <p><a href="/" class="cta" style="display:inline-block;padding:.6rem 1.5rem;font-size:1rem">Compare rates now</a></p>
-  </div>
+{cta_html}
 
   <div style="font-size:.78rem;color:var(--dim);margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--line)">
     <p>This profile contains publicly available, factual information only. Coinnect is not affiliated with,
@@ -1309,6 +1323,8 @@ def generate_exchanges_directory() -> str:
             "planned": ("badge-gray", "Planned"),
         }
         badge_cls, badge_label = status_map.get(status, ("badge-gray", "Unknown"))
+        if removed.is_removed(ex["slug"]):
+            badge_cls, badge_label = "badge-gray", "No live price"
 
         cards_html += f"""<a href="/exchange/{slug}" class="corridor-link"
    style="display:block;padding:.8rem 1rem;margin:.4rem 0;border-radius:10px;text-decoration:none">

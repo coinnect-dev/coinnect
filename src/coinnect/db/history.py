@@ -15,6 +15,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
+from coinnect import removed
+
 logger = logging.getLogger(__name__)
 
 # data/history.db relative to repo root
@@ -90,7 +92,17 @@ def _connect() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=5000")
+    conn.create_function("shown", 1, _shown, deterministic=True)
     return conn
+
+
+REMOVED_NOTE = ("Rows and routes that used a company whose terms do not let us publish its rates without "
+                "permission are left out. See https://coinnect.bot/sources#removed.")
+
+
+def _shown(via: str) -> bool:
+    """SQL ``shown(best_via)``: false when the stored route uses a removed company."""
+    return not removed.is_removed(via)
 
 
 def _signature(routes_list: list[dict]) -> tuple:
@@ -170,6 +182,7 @@ def get_history(from_currency: str, to_currency: str, minutes_back: int = 10080)
             WHERE from_currency = ?
               AND to_currency   = ?
               AND {ts} >= datetime('now', ? || ' minutes')
+              AND shown(best_via)
             ORDER BY captured_at ASC
         """, (from_currency, to_currency, f"-{minutes_back}")).fetchall()
         return [dict(r) for r in rows]
@@ -194,6 +207,7 @@ def get_stats(from_currency: str, to_currency: str, minutes_back: int = 10080) -
             WHERE from_currency = ?
               AND to_currency   = ?
               AND {ts} >= datetime('now', ? || ' minutes')
+              AND shown(best_via)
         """, (from_currency, to_currency, f"-{minutes_back}")).fetchone()
         return dict(row) if row else {}
     finally:
@@ -230,7 +244,7 @@ def get_provider_history(from_currency: str, to_currency: str, minutes_back: int
         best_by_provider: dict[str, dict] = {}
         for r in routes:
             via = r.get("via", "")
-            if not via:
+            if not via or removed.is_removed(via):
                 continue
             # Normalize: "Binance+Binance" and "Binance" both map to "Binance"
             base_provider = via.split("+")[0].strip()
@@ -273,6 +287,14 @@ def get_snapshot_by_id(snapshot_id: int) -> dict | None:
             d["routes"] = json.loads(d.pop("routes_json"))
         except Exception:
             d["routes"] = []
+        kept = [r for r in d["routes"] if not removed.is_removed(r.get("via", ""))]
+        dropped = len(kept) != len(d["routes"])
+        d["routes"] = kept
+        if removed.is_removed(d["best_via"]):  # its best figures are theirs: none of them is shown or replaced
+            d.update(best_via=None, best_cost_pct=None, best_time_min=None, they_receive=None)
+            dropped = True
+        if dropped:
+            d["note"] = REMOVED_NOTE
         return d
     finally:
         conn.close()

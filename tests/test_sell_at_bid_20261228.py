@@ -27,9 +27,7 @@ def _p2p(request):
     (da.get_bitflyer_edges, da._bitflyer_cache, {"best_bid": BID, "best_ask": ASK}, "BTC", "JPY"),
     (da.get_independentreserve_edges, da._independentreserve_cache, {"CurrentHighestBidPrice": BID, "CurrentLowestOfferPrice": ASK}, "BTC", "AUD"),
     (da.get_bitso_edges, da._bitso_cache, {"payload": [{"book": "usdt_mxn", "last": 101, **BOOK}]}, "USDT", "MXN"),
-    (da.get_buda_edges, da._buda_cache, {"ticker": {"last_price": ["101", "COP"], "max_bid": [str(BID), "COP"], "min_ask": [str(ASK), "COP"]}}, "USDC", "COP"),
     (da.get_valr_edges, da._valr_cache, [{"currencyPair": "USDTZAR", "lastTradedPrice": "101", "bidPrice": str(BID), "askPrice": str(ASK)}], "USDT", "ZAR"),
-    (da.get_coindcx_edges, da._coindcx_cache, [{"market": "USDTINR", "last_price": "101", "bid": str(BID), "ask": str(ASK)}], "USDT", "INR"),
     (da.get_wazirx_edges, da._wazirx_cache, [{"symbol": "usdtinr", "lastPrice": "101", "bidPrice": str(BID), "askPrice": str(ASK)}], "USDT", "INR"),
     (da.get_bithumb_edges, da._bithumb_cache, {"data": {"USDT": {"bids": [{"price": str(BID)}], "asks": [{"price": str(ASK)}]}}}, "USDT", "KRW"),
     (da.get_binance_p2p_edges, da._binance_p2p_cache, _p2p, "USDT", "MXN"),
@@ -45,10 +43,8 @@ def test_sell_at_bid_and_buy_at_ask(monkeypatch, fetch, cache, payload, base, qu
 
 @pytest.mark.parametrize("edges,base,quote", [
     (lambda: ns.mercado_edges_from([{"pair": "USDT-BRL", "buy": BID, "sell": ASK}]), "USDT", "BRL"),
-    (lambda: ns.foxbit_edges_from({"data": [{"market_symbol": "usdtbrl", "best": {"bid": {"price": BID}, "ask": {"price": ASK}}}]}), "USDT", "BRL"),
     (lambda: ns.coinsph_edges_from({"symbol": "USDTPHP", "bidPrice": BID, "askPrice": ASK}), "USDT", "PHP"),
     (lambda: ns.bitso_extra_edges_from({"payload": [{"book": "usdt_mxn", "bid": BID, "ask": ASK}]}), "USDT", "MXN"),
-    (lambda: ns.okx_p2p_edges_from({"data": {"sell": [{"price": ASK}]}}, {"data": {"buy": [{"price": BID}]}}, "ARS"), "USDT", "ARS"),
     (lambda: ns.criptoya_edges_from({n: {"totalBid": BID, "totalAsk": ASK} for n in ("ripio", "saldo")}, "MXN"), "USDT", "MXN"),
     (lambda: da._criptoya_pair_edges("MXN", {"ripio": {"totalBid": BID, "totalAsk": ASK}}), "USDT", "MXN"),
 ])

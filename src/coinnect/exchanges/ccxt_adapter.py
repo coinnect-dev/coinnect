@@ -10,7 +10,7 @@ from datetime import datetime, UTC
 import ccxt.async_support as ccxt
 
 from coinnect.routing.engine import Edge
-from coinnect.routing.venue_terms import BITSO_TAKER_PCT, kraken_fee_pct
+from coinnect.routing.venue_terms import BITSO_TAKER_PCT
 
 logger = logging.getLogger(__name__)
 
@@ -29,22 +29,12 @@ async def _whitebit_tickers(exchange) -> dict[str, dict]:
 # Note: only exchanges where ccxt.fetchTickers() works reliably
 SUPPORTED_EXCHANGES = {
     # Tier 1 — Global majors
-    "kraken":   {"class": ccxt.kraken,   "fee_pct": 0.80, "pair_fee": kraken_fee_pct},
     "binance":  {"class": ccxt.binance,  "fee_pct": 0.10},
     # coinbase: moved to direct_api_adapter (fetchTickers returns None bid/ask)
-    "okx":      {"class": ccxt.okx,      "fee_pct": 0.10},
-    # bybit answers perpetuals unless told otherwise, and those are skipped below: ask for spot
-    "bybit":    {"class": ccxt.bybit,    "fee_pct": 0.10,
-                 "options": {"defaultType": "spot", "fetchMarkets": {"types": ["spot"]}}},
-    "kucoin":   {"class": ccxt.kucoin,   "fee_pct": 0.10},
     "gate":     {"class": ccxt.gate,     "fee_pct": 0.20, "market_fee": True},
-    "bitget":   {"class": ccxt.bitget,   "fee_pct": 0.20, "market_fee": True},
     "mexc":     {"class": ccxt.mexc,     "fee_pct": 0.08, "market_fee": True},  # 0 % is the maker fee
-    "htx":      {"class": ccxt.htx,      "fee_pct": 0.20},
-    "cryptocom": {"class": ccxt.cryptocom, "fee_pct": 0.40},
     # Tier 2 — Regional (unlock local fiat pairs)
     "luno":           {"class": ccxt.luno,           "fee_pct": 0.10},  # ZAR, NGN, IDR, MYR
-    "bitstamp":       {"class": ccxt.bitstamp,       "fee_pct": 0.50},  # EUR, USD
     # gemini, bithumb, bitflyer: moved to direct_api_adapter (fetchTickers returns None bid/ask)
     "btcturk":        {"class": ccxt.btcturk,        "fee_pct": 0.25},  # TRY (Turkey)
     # independentreserve: moved to direct_api_adapter (fetchTickers returns None bid/ask)

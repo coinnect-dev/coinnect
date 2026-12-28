@@ -13,6 +13,7 @@ import os
 import time
 from datetime import UTC, datetime, timedelta
 
+from coinnect import removed
 from coinnect.db import history
 
 logger = logging.getLogger(__name__)
@@ -168,4 +169,4 @@ def report(now: datetime | None = None) -> list[dict]:
         past = result.get(name, {"name": name, "ok_7d": 0, "fail_7d": 0, "error_rate_7d": None,
                                  "last_ok": None, "last_fail": None})
         result[name] = {**past, "status": "paused", "reason": why}
-    return sorted(result.values(), key=lambda s: s["name"].lower())
+    return sorted((s for s in result.values() if not removed.is_removed(s["name"])), key=lambda s: s["name"].lower())

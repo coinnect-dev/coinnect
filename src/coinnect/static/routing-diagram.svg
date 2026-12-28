@@ -66,9 +66,9 @@
 
   <!-- ═══ EDGES (arrows with labels) ═══ -->
 
-  <!-- INR → USDT (CoinDCX) -->
+  <!-- INR → USDT (WazirX) -->
   <line x1="112" y1="150" x2="278" y2="135" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arr)"/>
-  <text x="190" y="132" text-anchor="middle" font-size="8" fill="#92400e" font-weight="600">CoinDCX 0.5%</text>
+  <text x="190" y="132" text-anchor="middle" font-size="8" fill="#92400e" font-weight="600">WazirX 0.5%</text>
   <text x="190" y="142" text-anchor="middle" font-size="7" fill="#9ca3af">LIVE</text>
 
   <!-- INR → USD (market rate) -->
@@ -79,9 +79,9 @@
   <line x1="310" y1="158" x2="310" y2="220" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arr)"/>
   <text x="340" y="192" font-size="8" fill="#92400e" font-weight="600">MEXC 0.1%</text>
 
-  <!-- BTC → GBP (Kraken) -->
+  <!-- BTC → GBP (Coinbase) -->
   <path d="M 338 250 Q 550 200 732 160" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arr-green)"/>
-  <text x="540" y="210" text-anchor="middle" font-size="8" fill="#059669" font-weight="600">Kraken 0.16%</text>
+  <text x="540" y="210" text-anchor="middle" font-size="8" fill="#059669" font-weight="600">Coinbase 0.16%</text>
   <text x="540" y="220" text-anchor="middle" font-size="7" fill="#9ca3af">LIVE</text>
 
   <!-- USDT → PHP (Binance P2P) -->
@@ -135,7 +135,7 @@
   <!-- ═══ ANNOTATIONS ═══ -->
   <rect x="570" y="60" width="310" height="70" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1"/>
   <text x="580" y="78" font-size="9" font-weight="600" fill="#059669">Optimal path: INR → USDT → BTC → GBP</text>
-  <text x="580" y="92" font-size="8" fill="#374151">CoinDCX (0.5%) + MEXC (0.1%) + Kraken (0.16%) = 0.76%</text>
+  <text x="580" y="92" font-size="8" fill="#374151">WazirX (0.5%) + MEXC (0.1%) + Coinbase (0.16%) = 0.76%</text>
   <text x="580" y="106" font-size="8" fill="#374151">vs. direct INR→GBP via Wise = 2.8%</text>
   <text x="580" y="122" font-size="8" font-weight="600" fill="#059669">Savings: 73% cheaper via crypto bridge</text>
 

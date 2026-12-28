@@ -3,6 +3,10 @@
   var root = document.documentElement;
   var T = {
     en: {
+      removed_h: 'No live prices: they don\'t allow it',
+      removed_b: 'Their terms don\'t let us publish their live rates without permission. Where we show them, the number is our own estimate, not their price.',
+      removed_terms: 'Terms',
+      removed_gen: 'Our reading of their general terms',
       meta_title: 'Coinnect: the free open map for global money', meta_desc: 'Compare what arrives before you send money abroad. Free, no affiliate fees.',
       nav_compare: 'Compare', nav_sources: 'Sources', nav_method: 'Method', nav_api: 'API',
       h1: 'See <em>how much arrives</em> before you send money abroad',
@@ -91,6 +95,10 @@
       loading_sources: 'Loading sources', src_err: 'The source list is not available right now. Try again in a minute.'
     },
     es: {
+      removed_h: 'Sin precios en vivo: no lo permiten',
+      removed_b: 'Sus términos no nos dejan publicar sus precios en vivo sin permiso. Donde los mostramos, el número es nuestra propia estimación, no su precio.',
+      removed_terms: 'Términos',
+      removed_gen: 'Es nuestra lectura de sus términos generales',
       meta_title: 'Coinnect: el mapa abierto y gratuito del dinero global', meta_desc: 'Compara cuánto llega antes de mandar dinero a otro país. Gratis, sin comisiones de afiliados.',
       nav_compare: 'Comparar', nav_sources: 'Fuentes', nav_method: 'Método', nav_api: 'API',
       h1: 'Mira <em>cuánto llega</em> antes de mandar dinero a otro país',
@@ -187,7 +195,7 @@
   var CODES = LANGS.map(function (l) { return l[0]; });
   var RTL = { ar: 1, ur: 1 };
   var LOCALE = { 'es': 'es-MX', 'pt': 'pt-BR' };
-  var SITE_V = '2026.12.28.2';
+  var SITE_V = '2026.12.28.4';
   function pick(code) {
     if (!code) return null; code = String(code);
     if (CODES.indexOf(code) >= 0) return code;

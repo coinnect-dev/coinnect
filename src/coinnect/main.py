@@ -14,6 +14,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from coinnect import removed
 from coinnect import REFRESH_INTERVAL_S
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -108,15 +109,15 @@ async def _refresh_once(force: bool = False) -> int:
     from coinnect.exchanges.yellowcard_adapter import get_yellowcard_edges
     from coinnect.exchanges.remittance_adapter import get_remittance_edges
     from coinnect.exchanges.direct_api_adapter import (
-        get_bitso_edges, get_buda_edges, get_coingecko_edges,
+        get_bitso_edges, get_coingecko_edges,
         get_frankfurter_edges, get_currencyapi_edges,
         get_bluelytics_edges, get_criptoya_edges, get_criptoya_pairs_edges,
-        get_ambito_edges, get_tgju_edges,
+        get_ambito_edges,
         get_bcb_edges, get_banxico_edges, get_trm_edges,
-        get_yadio_edges, get_valr_edges, get_coindcx_edges,
+        get_yadio_edges, get_valr_edges,
         get_wazirx_edges, get_satoshitango_edges, get_floatrates_edges,
         get_binance_p2p_edges,
-        get_tcmb_edges, get_nrb_edges, get_nbp_edges, get_cnb_edges,
+        get_nrb_edges, get_nbp_edges, get_cnb_edges,
         get_nbu_edges, get_nbg_edges, get_boi_edges, get_bnr_edges,
         # get_cbr_edges removed — sanctioned country
         # cryptocompare and the four website calculators retired 2026-12-24: reasons in source_health.PAUSED
@@ -128,13 +129,12 @@ async def _refresh_once(force: bool = False) -> int:
     )
     from coinnect.exchanges.new_sources import (
         get_frankfurter_central_bank_edges, get_mercado_bitcoin_edges, get_bank_of_canada_edges,
-        get_criptoya_regional_edges, get_foxbit_edges, get_coinsph_edges, get_bitso_extra_edges,
-        get_okx_p2p_edges,
+        get_criptoya_regional_edges, get_coinsph_edges, get_bitso_extra_edges,
     )
     from coinnect.exchanges.dex_adapter import get_dex_edges
     from coinnect.routing.engine import build_raw_and_public_quote
 
-    from coinnect import source_health
+    from coinnect import removed, source_health
     from coinnect.exchanges import ccxt_adapter, dex_adapter as dex, direct_api_adapter as da
     from coinnect.exchanges import new_sources as ns
 
@@ -146,14 +146,14 @@ async def _refresh_once(force: bool = False) -> int:
 
     (
         crypto_edges, wise_edges, trad_edges, yc_edges, remit_edges,
-        bitso_edges, buda_edges, cg_edges,
+        bitso_edges, cg_edges,
         frank_edges, curapi_edges,         bluelytics_edges, criptoya_edges, criptoya_pairs_edges,
-        ambito_edges, tgju_edges,
+        ambito_edges,
         bcb_edges, banxico_edges, trm_edges,
-        yadio_edges, valr_edges, coindcx_edges,
+        yadio_edges, valr_edges,
         wazirx_edges, satoshitango_edges, floatrates_edges,
         binance_p2p_edges,
-        tcmb_edges, nrb_edges, nbp_edges, cnb_edges,
+        nrb_edges, nbp_edges, cnb_edges,
         nbu_edges, nbg_edges, boi_edges, bnr_edges,
         uphold_edges,
         coinbase_edges, gemini_edges, bithumb_edges,
@@ -161,8 +161,7 @@ async def _refresh_once(force: bool = False) -> int:
         banguat_edges, bcrp_edges,
         coinpaprika_edges, coinlore_edges,
         new_cb_edges, new_mb_edges, new_boc_edges,
-        new_cy_edges, new_fx_edges, new_cp_edges, new_bx_edges,
-        new_okx_edges,
+        new_cy_edges, new_cp_edges, new_bx_edges,
         dex_edges,
     ) = await asyncio.gather(
         _or_empty(get_all_edges(force_refresh=force)),
@@ -171,7 +170,6 @@ async def _refresh_once(force: bool = False) -> int:
         w("Yellow Card", get_yellowcard_edges()),
         w("Remittance estimates", get_remittance_edges()),
         w("Bitso", get_bitso_edges(), da._bitso_cache, da.BITSO_TTL),
-        w("Buda", get_buda_edges(), da._buda_cache, da.BUDA_TTL),
         w("CoinGecko (market)", get_coingecko_edges(), da._coingecko_cache, da.COINGECKO_TTL),
         w("Frankfurter", get_frankfurter_edges(), da._frankfurter_cache, da.FRANKFURTER_TTL),
         w("CurrencyAPI", get_currencyapi_edges(), da._currencyapi_cache, da.CURRENCYAPI_TTL),
@@ -179,18 +177,15 @@ async def _refresh_once(force: bool = False) -> int:
         w("CriptoYa", get_criptoya_edges(), da._criptoya_cache, da.CRIPTOYA_TTL),
         w("CriptoYa extra pairs", get_criptoya_pairs_edges(), da._criptoya_pairs_cache, da.CRIPTOYA_TTL),
         w("Ambito informal (AR)", get_ambito_edges(), da._ambito_cache, da.AMBITO_TTL),
-        w("TGJU (IR)", get_tgju_edges(), da._tgju_cache, da.TGJU_TTL),
         w("BCB PTAX (BR)", get_bcb_edges(), da._bcb_cache, da.BCB_TTL),
         w("Banxico (MX)", get_banxico_edges(), da._banxico_cache, da.BANXICO_TTL, needs="BMX_TOKEN"),
         w("TRM (CO)", get_trm_edges(), da._trm_cache, da.TRM_TTL),
         w("Yadio (P2P)", get_yadio_edges(), da._yadio_cache, da.YADIO_TTL),
         w("VALR", get_valr_edges(), da._valr_cache, da.VALR_TTL),
-        w("CoinDCX", get_coindcx_edges(), da._coindcx_cache, da.COINDCX_TTL),
         w("WazirX", get_wazirx_edges(), da._wazirx_cache, da.WAZIRX_TTL),
         w("SatoshiTango", get_satoshitango_edges(), da._satoshitango_cache, da.SATOSHITANGO_TTL),
         w("FloatRates", get_floatrates_edges(), da._floatrates_cache, da.FLOATRATES_TTL),
         w("Binance P2P (live)", get_binance_p2p_edges(), da._binance_p2p_cache, da.BINANCE_P2P_TTL),
-        w("TCMB (TR)", get_tcmb_edges(), da._tcmb_cache, da.TCMB_TTL),
         w("NRB (NP)", get_nrb_edges(), da._nrb_cache, da.NRB_TTL),
         w("NBP (PL)", get_nbp_edges(), da._nbp_cache, da.NBP_TTL),
         w("CNB (CZ)", get_cnb_edges(), da._cnb_cache, da.CNB_TTL),
@@ -214,10 +209,8 @@ async def _refresh_once(force: bool = False) -> int:
         new("Mercado Bitcoin (BR)", get_mercado_bitcoin_edges(), "mercado", ns.MERCADO_TTL),
         new("Bank of Canada (CA)", get_bank_of_canada_edges(), "boc", ns.TTL),
         new("CriptoYa (regional)", get_criptoya_regional_edges(), "criptoya", ns.MERCADO_TTL),
-        new("Foxbit (BR)", get_foxbit_edges(), "foxbit", ns.MERCADO_TTL),
         new("Coins.ph (PH)", get_coinsph_edges(), "coinsph", ns.MERCADO_TTL),
         new("Bitso (extra books)", get_bitso_extra_edges(), "bitso", ns.MERCADO_TTL),
-        new("OKX P2P (AR/VE)", get_okx_p2p_edges(), "okx_p2p", ns.MERCADO_TTL),
         w("DEX quotes", get_dex_edges(), dex._cache, dex.TTL, flag=("COINNECT_DEX", dex.enabled())),
     )
     for name in ccxt_adapter.SUPPORTED_EXCHANGES:
@@ -225,15 +218,15 @@ async def _refresh_once(force: bool = False) -> int:
     cycle.save()
     all_edges = (
         crypto_edges + wise_edges + trad_edges + yc_edges + remit_edges
-        + bitso_edges + buda_edges + cg_edges
+        + bitso_edges + cg_edges
         + frank_edges + curapi_edges
         + bluelytics_edges + criptoya_edges + criptoya_pairs_edges
-        + ambito_edges + tgju_edges
+        + ambito_edges
         + bcb_edges + banxico_edges + trm_edges
-        + yadio_edges + valr_edges + coindcx_edges
+        + yadio_edges + valr_edges
         + wazirx_edges + satoshitango_edges + floatrates_edges
         + binance_p2p_edges
-        + tcmb_edges + nrb_edges + nbp_edges + cnb_edges
+        + nrb_edges + nbp_edges + cnb_edges
         + nbu_edges + nbg_edges + boi_edges + bnr_edges
         + uphold_edges
         + coinbase_edges + gemini_edges + bithumb_edges
@@ -241,9 +234,12 @@ async def _refresh_once(force: bool = False) -> int:
         + banguat_edges + bcrp_edges
         + coinpaprika_edges + coinlore_edges
         + new_cb_edges + new_mb_edges + new_boc_edges
-        + new_cy_edges + new_fx_edges + new_cp_edges + new_bx_edges + new_okx_edges
+        + new_cy_edges + new_cp_edges + new_bx_edges
         + dex_edges
     )
+
+    # the last word on removed companies, whichever feed carried the price
+    all_edges = removed.keep_edges(all_edges)
 
     if not all_edges:
         logger.warning("Refresh returned 0 edges")
@@ -566,9 +562,20 @@ async def root(lang: str | None = None):
     return FileResponse(STATIC_DIR / "home.html")
 
 
+def _removed_rows() -> str:
+    """One row per company on the one list, so the page cannot name more or fewer than we leave out."""
+    rows = []
+    for c in removed.REMOVED:
+        gen = ('<span class="sd" data-i="removed_gen">Our reading of their general terms</span>'
+               if c["basis"] == removed.GENERAL else "")
+        rows.append(f'<li><span class="sn">{html.escape(c["name"])}</span><a href="{html.escape(c["terms_url"])}" '
+                    f'rel="nofollow noopener" target="_blank" data-i="removed_terms">Terms</a>{gen}</li>')
+    return "".join(rows)
+
+
 @app.get("/sources", include_in_schema=False)
 async def sources_page():
-    return FileResponse(STATIC_DIR / "sources.html")
+    return HTMLResponse((STATIC_DIR / "sources.html").read_text().replace("<!--removed-rows-->", _removed_rows()))
 
 
 @app.get("/about", include_in_schema=False)
@@ -1518,6 +1525,13 @@ async def snapshot_page_inner(snapshot_id: int):
     to_c = html.escape(str(snap.get("to_currency", "")))
     amount = snap.get("amount", 0)
     routes = snap.get("routes", [])
+    if not routes and not snap.get("note"):
+        return HTMLResponse("<html><body><h2>Nothing saved</h2><p>This snapshot has no routes.</p>"
+                            "<p><a href='/'>Back to Coinnect</a></p></body></html>")
+    if not routes:  # every price saved here came from a company we no longer show
+        return HTMLResponse("<html><body><h2>No live prices</h2><p>Every price saved in this snapshot came from a company whose terms "
+                            "do not let us publish it without permission, so there is nothing left to show.</p><p><a href='/sources#removed'>See which</a> · "
+                            "<a href='/'>Back to Coinnect</a></p></body></html>")
 
     def color_for_rank(i: int) -> str:
         if i == 0: return "#059669"   # emerald
@@ -1555,7 +1569,7 @@ async def snapshot_page_inner(snapshot_id: int):
   <title>Rate snapshot #{snapshot_id} — {from_c}→{to_c} {amount:g} | Coinnect</title>
   <meta name="description" content="Archived rate comparison: {amount:g} {from_c} to {to_c} captured {ts_display}. Open data by Coinnect.">
   <meta property="og:title" content="Coinnect: {amount:g} {from_c}→{to_c} snapshot #{snapshot_id}">
-  <meta property="og:description" content="Best route: {routes[0].get('total_cost_pct',0):.2f}% via {routes[0].get('via','?')} — captured {ts_display}">
+  <meta property="og:description" content="{'First route shown' if snap.get('note') else 'Best route'}: {routes[0].get('total_cost_pct',0):.2f}% via {routes[0].get('via','?')} — captured {ts_display}">
   <style>
     *{{box-sizing:border-box;margin:0;padding:0}}
     body{{font-family:system-ui,sans-serif;background:#f8fafc;color:#1a1a1a;line-height:1.6}}
@@ -1731,7 +1745,7 @@ async def whitepaper():
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">{WHITEPAPER_JSONLD}</script>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/site.css?v=20261228b">
+  <link rel="stylesheet" href="/static/site.css?v=20261228f">
   <script>try{{var th=localStorage.getItem("koa-theme");if(th!=="light"&&th!=="dark")th=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",th);}}catch(e){{}}</script>
   <style>
     /* Colours, type and shapes come from static/site.css; the header from static/page-chrome.js */

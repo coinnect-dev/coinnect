@@ -45,7 +45,7 @@ def test_off_by_default_and_makes_no_request(monkeypatch):
         raise AssertionError("network used while the flag is off")
     monkeypatch.setattr(ns.httpx, "AsyncClient", boom)
     for fn in (ns.get_frankfurter_central_bank_edges, ns.get_mercado_bitcoin_edges, ns.get_bank_of_canada_edges,
-               ns.get_criptoya_regional_edges, ns.get_foxbit_edges, ns.get_coinsph_edges, ns.get_bitso_extra_edges, ns.get_okx_p2p_edges):
+               ns.get_criptoya_regional_edges, ns.get_coinsph_edges, ns.get_bitso_extra_edges):
         assert asyncio.run(fn()) == []
 
 
@@ -103,17 +103,6 @@ def test_criptoya_needs_two_quotes():
     assert ns.criptoya_edges_from({}, "MXN") == []
 
 
-def test_foxbit_keeps_only_listed_usd_books():
-    data = {"data": [
-        {"market_symbol": "usdtbrl", "best": {"ask": {"price": "5.6300"}, "bid": {"price": "5.6200"}}},
-        {"market_symbol": "btcbrl", "best": {"ask": {"price": "3"}, "bid": {"price": "2"}}},
-        {"market_symbol": "usdcbrl", "best": {}},
-    ]}
-    sell, buy = ns.foxbit_edges_from(data)
-    assert (sell.from_currency, sell.to_currency, sell.exchange_rate) == ("USDT", "BRL", 5.62)
-    assert abs(buy.exchange_rate - 1 / 5.63) < 1e-9 and sell.fee_pct > 0
-
-
 def test_coinsph_book_ticker():
     sell, buy = ns.coinsph_edges_from({"symbol": "USDTPHP", "bidPrice": "63.81", "askPrice": "63.82"})
     assert (sell.to_currency, sell.exchange_rate) == ("PHP", 63.81)
@@ -132,23 +121,3 @@ def test_bitso_extra_books_skip_btc_and_unlisted_quotes():
     assert (sell.from_currency, sell.to_currency) == ("USDT", "MXN") and buy.to_currency == "USDT"
 
 
-def test_okx_p2p_median_of_best_ads_from_a_real_sample():
-    import json
-    from pathlib import Path
-    fx = json.loads((Path(__file__).parent / "fixtures" / "okx_p2p_ars.json").read_text())
-    buy_usdt, sell_usdt = ns.okx_p2p_edges_from(fx["sell"], fx["buy"], "ARS")
-    assert (buy_usdt.from_currency, buy_usdt.to_currency) == ("ARS", "USDT")
-    assert (sell_usdt.from_currency, sell_usdt.to_currency) == ("USDT", "ARS")
-    ask = sorted(float(a["price"]) for a in fx["sell"]["data"]["sell"][:5])[2]
-    bid = sorted(float(a["price"]) for a in fx["buy"]["data"]["buy"][:5])[2]
-    assert abs(buy_usdt.exchange_rate - 1 / ask) < 1e-12 and sell_usdt.exchange_rate == bid
-    assert buy_usdt.via == "OKX P2P (live)" and buy_usdt.fee_pct == 0.0
-
-
-def test_okx_p2p_empty_or_broken_books_make_no_edges():
-    assert ns.okx_p2p_edges_from({}, {}, "VES") == []
-    broken = {"data": {"sell": [{"price": "x"}, {}], "buy": []}}
-    assert ns.okx_p2p_edges_from(broken, broken, "VES") == []
-    one_side = {"data": {"sell": [{"price": "1087.5"}], "buy": []}}
-    (e,) = ns.okx_p2p_edges_from(one_side, {}, "VES")
-    assert (e.from_currency, e.to_currency) == ("VES", "USDT")

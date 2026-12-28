@@ -63,8 +63,8 @@ async def admin_integrations(x_admin_key: str | None = Header(None)):
     _require_admin(x_admin_key)
     import time
     from coinnect.exchanges.direct_api_adapter import (
-        _bitso_cache, _buda_cache, _coingecko_cache, _valr_cache,
-        _coindcx_cache, _wazirx_cache, _satoshitango_cache,
+        _bitso_cache, _coingecko_cache, _valr_cache,
+        _wazirx_cache, _satoshitango_cache,
         _floatrates_cache, _yadio_cache, _bluelytics_cache,
         _criptoya_cache, _bcb_cache, _banxico_cache, _trm_cache,
         _frankfurter_cache, _currencyapi_cache, _binance_p2p_cache,
@@ -93,7 +93,7 @@ async def admin_integrations(x_admin_key: str | None = Header(None)):
     wise_blocked = all(v is None for _, v in _wise_rate_cache.values()) if _wise_rate_cache else None
 
     integrations = {
-        "ccxt": {"status": "live", "note": "21 exchanges via CCXT, refreshed every 5 min"},
+        "ccxt": {"status": "live", "note": "exchanges via CCXT, refreshed every 5 min"},
         "wise": {
             "status": "blocked" if wise_blocked else ("ok" if wise_cached > 0 else "empty"),
             "cached_corridors": wise_cached,
@@ -101,10 +101,8 @@ async def admin_integrations(x_admin_key: str | None = Header(None)):
             "note": "30 min TTL, batched 5 req + 0.5s delay",
         },
         "bitso": cache_status(_bitso_cache),
-        "buda": cache_status(_buda_cache),
         "coingecko": cache_status(_coingecko_cache),
         "valr": cache_status(_valr_cache),
-        "coindcx": cache_status(_coindcx_cache),
         "wazirx": cache_status(_wazirx_cache),
         "satoshitango": cache_status(_satoshitango_cache),
         "uphold": cache_status(_uphold_cache),

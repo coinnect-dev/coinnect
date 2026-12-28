@@ -8,10 +8,8 @@ read at call time, so turning it on needs a restart only for the refresher to pi
   Mercado Bitcoin (BR)           USDC/BRL and USDT/BRL with PIX on-ramp
   Bank of Canada Valet           official USD/CAD
   CriptoYa regional              USDT quotes by exchange for MXN, BRL, COP, CLP, PEN (fees included in totalAsk/totalBid)
-  Foxbit (BR)                    USDT/BRL and USDC/BRL books
   Coins.ph (PH)                  USDT/PHP book
   Bitso extra books              stablecoin and USD books beyond the ccxt ones (MXN, ARS, COP)
-  OKX P2P (AR, VE)               public C2C order book, USDT/ARS and USDT/VES premiums beyond Binance P2P
 """
 
 import logging
@@ -20,9 +18,10 @@ import time
 
 import httpx
 
+from coinnect import removed
 from coinnect.routing.engine import Edge
 from coinnect.routing.venue_terms import (
-    BITSO_TAKER_DEFAULT, BITSO_TAKER_PCT, CRIPTOYA_MAX_USDT, CRIPTOYA_QUOTED_USDT, FOXBIT_TAKER_PCT, MERCADO_TAKER_PCT,
+    BITSO_TAKER_DEFAULT, BITSO_TAKER_PCT, CRIPTOYA_MAX_USDT, CRIPTOYA_QUOTED_USDT, MERCADO_TAKER_PCT,
 )
 
 logger = logging.getLogger(__name__)
@@ -35,9 +34,7 @@ TERMS = {
     "Mercado Bitcoin (BR)": "Market data endpoint is keyless; terms page https://www.mercadobitcoin.com.br/info/termos-e-condicoes not read. UNCLEAR.",
     "Bank of Canada (CA)": "https://www.bankofcanada.ca/terms/ : free to use, copy, distribute, with attribution to the Bank of Canada. CLEAR (attribution shown in the instructions).",
     "CriptoYa (regional)": "CriptoYa has NO written terms; ask contacto@criptoya.com before enabling in production. UNCLEAR.",
-    "Foxbit (BR)": "Public market data endpoint is keyless; terms not read by a person. UNCLEAR.",
     "Coins.ph (PH)": "Public market data endpoint is keyless; terms not read by a person. UNCLEAR.",
-    "OKX P2P (AR/VE)": "Anonymous public C2C order book endpoint, accepted by the owner through the source radar; terms page not read by a person. UNCLEAR.",
     "Bitso (extra books)": "Public ticker endpoint is keyless; terms not read by a person. UNCLEAR.",
 }
 
@@ -52,22 +49,17 @@ BOC_URL = "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json"
 CRIPTOYA_URL = "https://criptoya.com/api/usdt/{fiat}/" + str(CRIPTOYA_QUOTED_USDT)
 CRIPTOYA_FIATS = ("MXN", "BRL", "COP", "CLP", "PEN")
 CRIPTOYA_OUTLIER_PCT = 3.0  # an exchange more than this far from the median is a stale or fat-finger quote
-FOXBIT_URL = "https://api.foxbit.com.br/rest/v3/markets/ticker/24hr"
-FOXBIT_MARKETS = {"usdtbrl": ("USDT", "BRL"), "usdcbrl": ("USDC", "BRL")}
 COINSPH_URL = "https://api.pro.coins.ph/openapi/quote/v1/ticker/bookTicker"
 COINSPH_SYMBOLS = {"USDTPHP": ("USDT", "PHP")}
 BITSO_URL = "https://api.bitso.com/v3/ticker/"
 BITSO_BASES = frozenset({"usd", "usdt", "usdc", "dai"})
 BITSO_QUOTES = frozenset({"mxn", "ars", "cop", "brl"})
-OKX_P2P_URL = "https://www.okx.com/v3/c2c/tradingOrders/books"
-OKX_P2P_FIATS = ("ARS", "VES")
-OKX_P2P_TOP = 5  # median of the best five ads, same rule as the Binance P2P adapter
 # Book fees are not added where the tier was not read: only the bid/ask spread counts, said in the instructions.
 
 TTL = 3600
 MERCADO_TTL = 180
 _cache: dict[str, dict] = {k: {"edges": [], "ts": 0.0}
-                          for k in ("frankfurter", "mercado", "boc", "criptoya", "foxbit", "coinsph", "bitso", "okx_p2p")}
+                          for k in ("frankfurter", "mercado", "boc", "criptoya", "coinsph", "bitso")}
 
 
 def enabled() -> bool:
@@ -128,7 +120,7 @@ def criptoya_edges_from(rows: dict, fiat: str) -> list[Edge]:
     totalBid / totalAsk already include each exchange's fee, so fee_pct is 0. Quotes far from the
     median are dropped. One edge each way, from the exchange that gives the receiver the most."""
     bids, asks = {}, {}
-    for name, q in (rows or {}).items():
+    for name, q in removed.keep_venues(rows).items():
         if not isinstance(q, dict):
             continue
         try:
@@ -156,28 +148,6 @@ def criptoya_edges_from(rows: dict, fiat: str) -> list[Edge]:
         edges.append(Edge(fiat, "USDT", f"CriptoYa {n} ({fiat})", 0.0, 15,
                           f"Buy USDT with {fiat} on {n}, price from CriptoYa with fees included", exchange_rate=1.0 / asks[n],
                           max_amount=round(CRIPTOYA_MAX_USDT * asks[n], 2)))
-    return edges
-
-
-def foxbit_edges_from(data: dict) -> list[Edge]:
-    edges = []
-    for m in (data or {}).get("data", []):
-        pair = FOXBIT_MARKETS.get(m.get("market_symbol"))
-        if not pair:
-            continue
-        try:
-            bid = float(m["best"]["bid"]["price"])
-            ask = float(m["best"]["ask"]["price"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if bid <= 0 or ask <= 0:
-            continue
-        base, quote = pair
-        fee = round(FOXBIT_TAKER_PCT + _spread_pct(bid, ask), 3)
-        edges.append(Edge(base, quote, "Foxbit (BR)", fee, 15,
-                          f"Sell {base} for {quote} on Foxbit, withdraw by PIX", exchange_rate=bid))
-        edges.append(Edge(quote, base, "Foxbit (BR)", fee, 15,
-                          f"Buy {base} with {quote} on Foxbit, deposit by PIX", exchange_rate=1.0 / ask))
     return edges
 
 
@@ -224,41 +194,6 @@ def bitso_extra_edges_from(data: dict) -> list[Edge]:
                           f"Sell {b} for {q} on Bitso", exchange_rate=bid))
         edges.append(Edge(q, b, "Bitso (extra books)", fee, 15,
                           f"Buy {b} with {q} on Bitso", exchange_rate=1.0 / ask))
-    return edges
-
-
-def okx_p2p_edges_from(sell_book: dict, buy_book: dict, fiat: str) -> list[Edge]:
-    """USDT <-> ``fiat`` from OKX's public P2P books.
-
-    ``sell_book`` (side=sell) lists ads that SELL USDT: the user pays fiat, so FIAT -> USDT at 1/price.
-    ``buy_book`` (side=buy) lists ads that BUY USDT: the user sells USDT, so USDT -> FIAT at price.
-    The rate is the median of the best five ads (ads come best first). No P2P fee for takers; the ad
-    price is what the counterparty asks, so the instructions say to check the ad before paying."""
-    def prices(book: dict, key: str) -> list[float]:
-        out = []
-        for ad in ((book or {}).get("data") or {}).get(key) or []:
-            try:
-                p = float(ad["price"])
-            except (KeyError, TypeError, ValueError):
-                continue
-            if p > 0:
-                out.append(p)
-        out = out[:OKX_P2P_TOP]
-        if not out:
-            return out
-        vals = sorted(out)
-        mid = len(vals) // 2
-        return [vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2]
-
-    edges = []
-    (ask,) = prices(sell_book, "sell") or (0.0,)
-    (bid,) = prices(buy_book, "buy") or (0.0,)
-    if ask:
-        edges.append(Edge(fiat, "USDT", "OKX P2P (live)", 0.0, 30,
-                          f"Buy USDT with {fiat} on OKX P2P; check the ad price before you pay", exchange_rate=1.0 / ask))
-    if bid:
-        edges.append(Edge("USDT", fiat, "OKX P2P (live)", 0.0, 30,
-                          f"Sell USDT for {fiat} on OKX P2P; check the ad price before you release", exchange_rate=bid))
     return edges
 
 
@@ -334,15 +269,6 @@ async def get_criptoya_regional_edges() -> list[Edge]:
     return await _cached("criptoya", MERCADO_TTL, build)
 
 
-async def get_foxbit_edges() -> list[Edge]:
-    if not enabled():
-        return []
-
-    async def build(client):
-        return foxbit_edges_from(await _get(client, FOXBIT_URL))
-    return await _cached("foxbit", MERCADO_TTL, build)
-
-
 async def get_coinsph_edges() -> list[Edge]:
     if not enabled():
         return []
@@ -364,21 +290,3 @@ async def get_bitso_extra_edges() -> list[Edge]:
     return await _cached("bitso", MERCADO_TTL, build)
 
 
-async def get_okx_p2p_edges() -> list[Edge]:
-    if not enabled():
-        return []
-
-    async def build(client):
-        edges = []
-        for fiat in OKX_P2P_FIATS:
-            try:
-                books = {}
-                for side in ("sell", "buy"):
-                    books[side] = await _get(client, OKX_P2P_URL, {
-                        "t": int(time.time() * 1000), "quoteCurrency": fiat, "baseCurrency": "USDT", "side": side})
-            except Exception as e:  # one corridor down must not hide the other
-                logger.warning(f"okx p2p {fiat} failed: {e}")
-                continue
-            edges += okx_p2p_edges_from(books["sell"], books["buy"], fiat)
-        return edges
-    return await _cached("okx_p2p", MERCADO_TTL, build)

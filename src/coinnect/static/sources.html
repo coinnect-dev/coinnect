@@ -17,7 +17,7 @@
 <meta property="og:image" content="https://coinnect.bot/static/og-image.png">
 <meta name="koa-design" content="2026.12.15">
 <link rel="stylesheet" href="/static/fonts/fonts.css">
-<link rel="stylesheet" href="/static/site.css?v=20261228b">
+<link rel="stylesheet" href="/static/site.css?v=20261228f">
 <script>try{var th=localStorage.getItem("koa-theme");if(th!=="light"&&th!=="dark")th=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",th);}catch(e){}</script>
 <script defer src="https://stats.ndns.club/script.js" data-website-id="4c7cc1e2-5850-428f-b8dd-9f2af0b5dba2"></script>
 </head>
@@ -33,6 +33,11 @@
   <p class="sub" id="intro" style="display:block"></p></div>
   <div id="notice"></div>
   <div id="groups"><ul class="skel" aria-hidden="true"><li></li><li></li><li></li></ul><p class="sr" role="status" data-i="loading_sources">Loading sources</p></div>
+  <section class="removed" id="removed" aria-labelledby="removed-h">
+    <h2 class="sec" id="removed-h" data-i="removed_h">No live prices: they don't allow it</h2>
+    <p class="stamp" data-i="removed_b">Their terms don't let us publish their live rates without permission. Where we show them, the number is our own estimate, not their price.</p>
+    <ul class="slist rlist"><!--removed-rows--></ul>
+  </section>
   <p class="stamp" data-i="credits" style="margin-top:24px"></p>
 </div></main>
 <footer class="foot"><div class="wrap">
@@ -42,8 +47,8 @@
 <nav class="bottom-nav" aria-label="Sections">
   <a href="/" data-i="nav_compare">Compare</a><a href="/sources" aria-current="true" data-i="nav_sources">Sources</a><a href="/#method" data-i="nav_method">Method</a><a href="/#api" data-i="nav_api">API</a>
 </nav>
-<script src="/static/site.js?v=20261228b"></script>
-<script src="/static/sources.js?v=20261203"></script>
+<script src="/static/site.js?v=20261228f"></script>
+<script src="/static/sources.js?v=20261228f"></script>
 <script>
 (function () {
   var S = window.Site, t = S.t, C = window.CoinnectSources, data = null;
