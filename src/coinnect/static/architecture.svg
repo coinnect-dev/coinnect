@@ -163,13 +163,12 @@
   <line x1="400" y1="395" x2="500" y2="420" stroke="#f59e0b" stroke-width="1.5" marker-end="url(#arr)"/>
 
   <!-- ── RATE TIERS (bottom right) ── -->
-  <rect x="620" y="422" width="250" height="112" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <rect x="620" y="422" width="250" height="96" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
   <text x="745" y="442" text-anchor="middle" font-size="11" font-weight="600" fill="#94a3b8">Rate Tiers</text>
   <text x="630" y="460" font-size="9" fill="#64748b">Anonymous  20 / day   50 / hour   (beta)</text>
   <text x="630" y="476" font-size="9" fill="#7dd3fc">Free key   1,000 / day  100 / hour</text>
   <text x="630" y="492" font-size="9" fill="#c4b5fd">Agent 🤖   5,000 / day  200 / hour</text>
-  <text x="630" y="508" font-size="9" fill="#fbbf24">Pro        50,000 / day  2,000 / hour</text>
-  <text x="630" y="524" font-size="9" fill="#374151">Self-hosted  unlimited</text>
+  <text x="630" y="508" font-size="9" fill="#374151">Self-hosted  unlimited</text>
 
   <!-- Legend -->
   <line x1="14" y1="540" x2="34" y2="540" stroke="#06b6d4" stroke-width="2"/>

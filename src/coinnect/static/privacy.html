@@ -44,7 +44,7 @@
   <p class="updated">Last updated: December 28, 2026</p>
 
   <div class="highlight">
-    <p><strong>Short version:</strong> Coinnect does not collect personal information, does not hold funds, does not run KYC, and does not share user data with third parties. We exist to show you the cheapest path between currencies — that's it.</p>
+    <p><strong>Short version:</strong> Coinnect does not collect personal information, does not hold funds, does not run KYC, and does not sell user data. We exist to show you the cheapest path between currencies — that's it.</p>
   </div>
 
   <h2>1. Who we are</h2>
@@ -61,20 +61,23 @@
   </ul>
 
   <h2>3. What we DO collect (the minimum to operate)</h2>
-  <h3>Anonymous usage analytics</h3>
-  <p>We use Google Analytics 4 to count page views and route queries in aggregate. This is loaded only after you accept the cookie banner. Analytics data includes:</p>
-  <ul>
-    <li>Approximate location (country / city), inferred from IP — IP itself is not stored long-term by Google</li>
-    <li>Browser type and language</li>
-    <li>Pages visited and search/quote queries (currency pairs, amounts — no personal context)</li>
-  </ul>
-  <p>You can opt out by clicking "Reject" on the cookie banner, by adding <code>?notrack</code> to any URL, or by setting <code>localStorage.ga_optout = '1'</code> in your browser.</p>
+  <h3>Usage analytics</h3>
+  <p>Most of our pages load <strong>self-hosted Umami</strong> to count visits and button presses. It sets no cookies. Your browser sends it the page address and title, the referring page, your screen size and language, and the names of some buttons you press. From your connection, Umami can also work out your browser, device type and approximate location.</p>
+  <p>You can turn Umami off in your browser: open the developer console on coinnect.bot and run <code>localStorage.setItem('umami.disabled', '1')</code>. This setting only affects Umami. It does not turn off the other records described on this page.</p>
+  <p>Our site is delivered through <strong>Cloudflare</strong>, which processes each request, including your IP address. Pages also load Cloudflare's analytics script (<code>static.cloudflareinsights.com</code>), which reports page views and loading performance to Cloudflare.</p>
 
-  <h3>API request logs (server-side)</h3>
-  <p>Like every web service, our server records technical information for each API request: timestamp, IP address, user-agent, endpoint hit, and response time. These logs are retained for up to <strong>30 days</strong> for security and abuse prevention, then automatically deleted. They are never shared.</p>
+  <h3>Our own visit counter</h3>
+  <p>Our server also counts views of the main pages. It stores the date, the page, the country reported by Cloudflare, the site you came from (domain only), whether you use a mobile or desktop browser, whether it looks like a bot, and a short code made from your IP address and browser name with a secret key. The code changes every month, and this record does not contain the IP address itself. These records are deleted after 100 days.</p>
+
+  <h3>Quote searches and server logs</h3>
+  <p>For each quote request we store the time, the currencies, the amount, the number of routes found, the browser or client name (user agent) and, if you use an API key, its first 8 characters. This search record does not contain your IP address, and we have not set a date to delete it.</p>
+  <p>Our web server also keeps technical logs, which can include IP addresses and the address requested. We use IP addresses to limit request rates and prevent abuse.</p>
 
   <h3>API keys (only if you create one)</h3>
-  <p>Commercial API users may request an API key. To issue a key we ask for a contact email. The key and email are stored in our database. You can request deletion at any time.</p>
+  <p>You do not need an email or account to create an API key. We store the key, its creation date and the label, if you give one.</p>
+
+  <h3>Other things you send us (only if you do)</h3>
+  <p>If you suggest a provider, vote, register as a contributor or set up a rate alert, we store what you submit, such as names, notes, links, a contact or your webhook address. Suggestions and contributor names and links can be seen publicly. The suggestions page also stores a random ID in your browser and sends it with your suggestions and votes.</p>
 
   <h3>Price reports (only if you send one)</h3>
   <p>When you press "Price is right" or send "I got a different price", we store: the currencies, the route and the provider, the amount we showed, the time of the quote, the time of your report and, if you write them, the amount sent, the amount that arrived, the fee and the note. We do not ask for a name, email or account. Please do not write personal data in the note.</p>
@@ -84,21 +87,22 @@
   <p>Coinnect queries public market data from exchanges (Kraken, Binance, Coinbase, Bitso, etc.) via the <a href="https://github.com/ccxt/ccxt" target="_blank" rel="noopener">CCXT library</a>. These are <strong>read-only</strong> calls to public price feeds — no user data is sent to those exchanges.</p>
   <p>We also use static rate sheets from Wise, Yellow Card, Western Union, and MoneyGram for baseline comparison. None of these providers receive any information about you when you use Coinnect.</p>
 
-  <h2>5. Cookies</h2>
-  <p>Coinnect uses minimal cookies and browser storage:</p>
+  <h2>5. Cookies and browser storage</h2>
+  <p>Coinnect's pages do not set analytics or advertising cookies, and there is no cookie banner. They use your browser's storage for:</p>
   <ul>
-    <li><strong>Functional:</strong> theme preference (dark/light), language preference, locale defaults — stored in <code>localStorage</code>, never sent to a server.</li>
-    <li><strong>Analytics:</strong> Google Analytics cookies (only after cookie-banner consent).</li>
-    <li><strong>Service Worker cache:</strong> stores pages for offline use. Local to your browser only.</li>
+    <li><strong>Theme and language:</strong> <code>koa-theme</code> and <code>coinnect_lang</code> in <code>localStorage</code>.</li>
+    <li><strong>Recent quotes:</strong> entries starting with <code>coinnect_last_</code> in <code>localStorage</code>, so the last answer can be shown again for up to a day.</li>
+    <li><strong>Suggestions page:</strong> the random ID <code>_fp</code> in <code>localStorage</code>.</li>
+    <li><strong>Offline use:</strong> a service worker cache of pages, files and quote answers, kept in your browser.</li>
   </ul>
-  <p>You can clear cookies any time from your browser settings or by reloading the cookie banner.</p>
+  <p>You can remove all of these from your browser's site data settings.</p>
 
   <h2>6. Data sharing</h2>
   <p><strong>We do not sell, rent, or trade any user data.</strong> Period.</p>
   <p>Aggregated, non-identifying usage statistics may be published in our open transparency reports (e.g., "X queries per month, top corridors: USD-MXN, BTC-EUR"). Individual users are never identifiable.</p>
 
   <h2>7. Your rights</h2>
-  <p>Because we collect almost nothing, there is rarely anything to access, rectify, or delete. But if you do interact with us (commercial API key, support email, bug report) and want to:</p>
+  <p>Because we collect almost nothing, there is rarely anything to access, rectify, or delete. But if you do interact with us (API key, support email, bug report) and want to:</p>
   <ul>
     <li>Access the data we hold about you</li>
     <li>Correct or delete it</li>

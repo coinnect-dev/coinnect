@@ -13,10 +13,10 @@ Coinnect finds the cheapest path to send money between any two currencies — ac
 You tell it where money needs to go. It tells you how to get there, ranked by cost and time. It never touches your funds.
 
 ```bash
-curl "https://coinnect.bot/v1/quote?from=USD&to=NGN&amount=500"
+curl "https://coinnect.bot/v1/quote?from=USD&to=MXN&amount=500"
 ```
 
-One route from the answer, shortened (28 December 2026):
+One route from the answer, shortened (28 December 2026; prices change all the time):
 
 ```json
 {
@@ -25,13 +25,14 @@ One route from the answer, shortened (28 December 2026):
   "kind": "crypto",
   "state": "live",
   "you_send": 500.0,
-  "they_receive": 737754.71,
-  "total_cost_pct": 0.38,
-  "total_time_minutes": 40,
+  "they_receive": 10021.45,
+  "total_cost_pct": 0.1,
+  "total_time_minutes": 30,
   "steps": [
-    { "from_currency": "USD",  "to_currency": "USDT", "via": "Mexc", "fee_pct": 0.02 },
-    { "from_currency": "USDT", "to_currency": "NGN",  "via": "Luno", "fee_pct": 0.359 }
-  ]
+    { "from_currency": "USD",  "to_currency": "USDT", "via": "Okx",              "fee_pct": 0.101 },
+    { "from_currency": "USDT", "to_currency": "MXN",  "via": "saldo (CriptoYa)", "fee_pct": 0.0 }
+  ],
+  "fees_not_included": ["bank_deposit", "bank_withdrawal", "network_transfer"]
 }
 ```
 

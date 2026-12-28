@@ -105,7 +105,7 @@ These three layers reinforce each other. The route engine shows you the best pat
 
 Together, they form **an open, agnostic reference for global money movement**: routes, provider facts, and rate history in one place. Not owned by any provider. Not funded by affiliate commissions. Not gated behind an account. Available to humans browsing the web, AI agents calling an API, and researchers downloading open datasets.
 
-The closest analogy is not Google Flights or Monito. It's closer to Wikipedia + Waze: a community-maintained, machine-readable knowledge base that happens to also give you real-time directions.
+The closest analogy is not Monito. It's closer to Wikipedia: a community-maintained, machine-readable knowledge base that happens to also give you real-time directions.
 
 ### 2.3 The routing layer
 
@@ -423,7 +423,7 @@ Rates displayed on Coinnect are sourced from provider APIs and published pricing
 
 A service that provides publicly available pricing information and routing recommendations — without executing, facilitating, or touching transactions — does not require a money services business (MSB) license in most jurisdictions.
 
-This mirrors the legal position of Google Flights (shows prices without being an airline) or Monito (compares fees without being a remittance service).
+This mirrors the legal position of Monito (compares fees without being a remittance service).
 
 ### 8.3 Data privacy
 
@@ -519,7 +519,7 @@ This is sufficient for tens of thousands of daily users. The quote engine is sta
 
 The most valuable form of distributed computing for Coinnect is not CPU — it's **data collection from diverse geographies**. A node in Nigeria can verify NGN rates more accurately than a server in Mexico. A node in the Philippines can access GCash pricing that may be geo-blocked elsewhere.
 
-Future architecture: volunteer "verifier nodes" that run a lightweight Coinnect agent, collect local rate data, and submit it via the `/v1/verify` endpoint. Contributors earn quest rewards (MTP). This is conceptually similar to how Waze collects traffic data from drivers — distributed sensing, centralized routing.
+Future architecture: volunteer "verifier nodes" that run a lightweight Coinnect agent, collect local rate data, and submit it via the `/v1/verify` endpoint. Contributors earn quest rewards (MTP). The idea is distributed sensing, centralized routing.
 
 ### Federated directory model
 
@@ -579,7 +579,7 @@ As open banking APIs, real-time payment rails, and public exchange order books b
 
 Before GPS, every driver carried a road atlas. It didn't drive. It didn't own the roads. It had no preference for which highway you took. You trusted it precisely because it had no stake in your route — it just knew every path and showed you all of them.
 
-Then came Waze: the same neutrality, but live, collaborative, self-updating — and eventually, consulted by autonomous vehicles without any human in the loop.
+Then came live navigation: the same neutrality, but live, collaborative, self-updating — and eventually, consulted by autonomous vehicles without any human in the loop.
 
 That is the arc of Coinnect. Standard. Free. Open. For humans and bots.
 
