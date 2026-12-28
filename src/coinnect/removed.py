@@ -46,6 +46,8 @@ _ROWS = (
      "Commercial use of their information needs prior written permission."),
     ("TGJU", ("tgju",), GENERAL, "https://www.tgju.org/",
      "Copying their site content needs written consent."),
+    ("ExchangeRate-API", ("erapi", "exchangerateapi"), API, "https://www.exchangerate-api.com/terms",
+     "Their terms bar redistributing their data."),
 )
 
 _MODES: dict[str, str] = {}  # company -> ESTIMATE, once it has a method; anything absent is OFF

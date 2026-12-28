@@ -134,9 +134,12 @@ async def _refresh_once(force: bool = False) -> int:
     from coinnect.exchanges.dex_adapter import get_dex_edges
     from coinnect.routing.engine import build_raw_and_public_quote
 
-    from coinnect import removed, source_health
+    from coinnect import base_rates, removed, source_health
     from coinnect.exchanges import ccxt_adapter, dex_adapter as dex, direct_api_adapter as da
     from coinnect.exchanges import new_sources as ns
+
+    # once, before the estimate adapters and the guard all ask for it at the same time
+    await base_rates.usd_rates()
 
     cycle = source_health.Cycle()
     w = cycle.watch

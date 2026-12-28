@@ -166,8 +166,8 @@
         "Uses the mid-market exchange rate with no markup — one of the first major providers to do so.",
         "Holds 65 regulatory licenses worldwide, operating in over 80 countries."
       ],
-      "integration_status": "live",
-      "coinnect_data_source": "Public rates page (scraping) + open FX API fallback. No official partnership.",
+      "integration_status": "estimated",
+      "coinnect_data_source": "Published fee table on a daily reference rate. Nothing is read from Wise.",
       "requirements": {
         "requires": [
           "gov_id",
@@ -2285,7 +2285,7 @@
         "Backed by investors including Blockchain Capital, Polychain Capital, and Block (formerly Square)."
       ],
       "integration_status": "estimated",
-      "coinnect_data_source": "Yellow Card API for stablecoin rates + published fee estimates",
+      "coinnect_data_source": "Published fee estimates on a daily reference rate",
       "requirements": {
         "requires": [
           "gov_id",

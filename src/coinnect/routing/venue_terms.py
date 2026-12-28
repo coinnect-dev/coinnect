@@ -21,8 +21,11 @@ MERCADO_TAKER_PCT = 0.70   # https://www.mercadobitcoin.com.br/comissoes-prazos-
 VALR_TAKER_PCT = 0.35      # https://support.valr.com/hc/en-us/articles/360015777451, fiat quote, tier 1
 BUDA_TAKER_PCT = 0.80      # https://www.buda.com/api/v2/markets taker_fee, coins
 BUDA_STABLE_PCT = 0.50     # same source, USDC and USDT markets
+GEMINI_TAKER_PCT = 1.20    # https://www.gemini.com/fees/activetrader-fee-schedule, first tier (0.35 was wrong)
+GEMINI_STABLE_PCT = 0.01   # same page: USDT and USDC against the dollar
 
 SOURCES = {
+    "gemini": "https://www.gemini.com/fees/activetrader-fee-schedule",
     "kraken": "https://www.kraken.com/pro/fees",
     "mexc": "https://api.mexc.com/api/v3/exchangeInfo (takerCommission of each market)",
     "gate": "https://api.gateio.ws/api/v4/spot/currency_pairs (fee of each market)",

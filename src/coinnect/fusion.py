@@ -5,7 +5,7 @@ CurrencyAPI, Frankfurter) and our own mid-market feed. They differ by a little a
 a lot. The rule, per corridor, is:
 
   1. Candidates: every reference source that has the pair directly, or can cross it through USD
-     (stablecoins count as USD). open.er-api.com, the reference the sanity guard already reads,
+     (stablecoins count as USD). the base rate the sanity guard already reads (coinnect.base_rates),
      is one more candidate.
   2. Freshness: a source counts only if it answered recently: 2 hours for market feeds, 72 hours
      for central banks (they publish once a business day). Older answers are left out, not shown.
@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import statistics
 
-from coinnect import annotate
+from coinnect import annotate, base_rates
 from coinnect.routing.engine import REFERENCE_PROVIDERS
 
 MARKET_FEEDS = frozenset({"Market rate", "ECB (reference)", "FloatRates", "x-rates.com (mid-market)",
@@ -34,7 +34,7 @@ SOURCES = (MARKET_FEEDS | CENTRAL) & (REFERENCE_PROVIDERS | MARKET_FEEDS | CENTR
 MARKET_MAX_AGE_S = 2 * 3600
 BANK_MAX_AGE_S = 72 * 3600
 AGREE_PCT, CONFLICT_PCT = 0.5, 3.0
-OPEN_ER = "open.er-api.com"
+BASE = base_rates.LABEL
 
 # A central bank's rate belongs to a corridor only when its own currency is one of the two ends:
 # BanRep (Colombia) says nothing about USD -> MXN. Aggregators (ECB, Frankfurter) are not listed here
@@ -111,7 +111,7 @@ def fuse(idx: dict, ages: dict[str, float | None], from_: str, to: str,
         a = 1.0 if f == "USD" else usd.get(f)
         b = 1.0 if t == "USD" else usd.get(t)
         if a and b and (er_age is None or er_age <= MARKET_MAX_AGE_S):
-            cands.append({"name": OPEN_ER, "rate": b / a, "age_seconds": er_age, "official": False})
+            cands.append({"name": base_rates.label(f, t), "rate": b / a, "age_seconds": er_age, "official": False})
     if not cands:
         return None
     rates = [c["rate"] for c in cands]

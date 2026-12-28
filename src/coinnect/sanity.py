@@ -15,46 +15,28 @@ from __future__ import annotations
 
 import logging
 import math
-import time
 from collections import Counter
 from statistics import median
 
 import httpx
 
+from coinnect import base_rates
 from coinnect.routing.engine import FIAT_HUBS
 
 logger = logging.getLogger(__name__)
 
-REF_URL = "https://open.er-api.com/v6/latest/USD"
-REF_TTL_S = 3600
 LOW, HIGH = 0.4, 2.5
 STABLE_AS_USD = frozenset({"USDT", "USDC", "DAI", "USDP", "TUSD", "FDUSD", "PYUSD"})
 
-_ref: dict = {"rates": {}, "ts": 0.0}
-
 
 async def reference_usd_rates(client: httpx.AsyncClient | None = None) -> dict[str, float]:
-    """USD-based mid rates, cached for an hour; {} when the reference is down."""
-    if _ref["rates"] and time.monotonic() - _ref["ts"] < REF_TTL_S:
-        return _ref["rates"]
-    own = client is None
-    client = client or httpx.AsyncClient(timeout=15)
-    try:
-        r = await client.get(REF_URL)
-        j = r.json()
-        if j.get("result") == "success" and isinstance(j.get("rates"), dict):
-            _ref["rates"], _ref["ts"] = j["rates"], time.monotonic()
-    except Exception as e:  # reference down: the guard steps aside, never blocks
-        logger.warning(f"sanity reference unavailable: {e}")
-    finally:
-        if own:
-            await client.aclose()
-    return _ref["rates"]
+    """USD-based base rates (coinnect.base_rates); {} when none is recent: the guard steps aside."""
+    return await base_rates.usd_rates(client)
 
 
 def reference_age_s() -> float | None:
-    """Seconds since the open.er-api reference was last read; None when never."""
-    return round(time.monotonic() - _ref["ts"]) if _ref["ts"] else None
+    """Seconds since the base rate was last read; None when never."""
+    return base_rates.age_s()
 
 
 def _fiat(code: str) -> str | None:

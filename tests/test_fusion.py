@@ -41,9 +41,9 @@ def test_parallel_market_never_has_one_rate():
     assert m["agreement"] == "parallel" and m["rate"] is None and m["n"] == 1
 
 
-def test_open_er_is_one_more_candidate_and_no_source_is_none():
+def test_the_base_rate_is_one_more_candidate_and_no_source_is_none():
     m = fusion.fuse({}, {}, "USD", "MXN", {"MXN": 20.0}, 100)
-    assert m["n"] == 1 and m["sources"][0]["name"] == "open.er-api.com"
+    assert m["n"] == 1 and m["sources"][0]["name"] == fusion.BASE
     assert fusion.fuse({}, {}, "USD", "MXN") is None
 
 

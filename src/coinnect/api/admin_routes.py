@@ -70,7 +70,6 @@ async def admin_integrations(x_admin_key: str | None = Header(None)):
         _frankfurter_cache, _currencyapi_cache, _binance_p2p_cache,
         _uphold_cache,
     )
-    from coinnect.exchanges.wise_adapter import _wise_rate_cache, _rate_cache as _wise_fx_cache
 
     now = time.monotonic()
 
@@ -87,19 +86,9 @@ async def admin_integrations(x_admin_key: str | None = Header(None)):
             return {"status": "ok" if count > 0 else "empty", "entries": count}
         return {"status": "unknown"}
 
-    wise_cached = len(_wise_rate_cache)
-    wise_ages = [round(now - ts) for ts, _ in _wise_rate_cache.values()] if _wise_rate_cache else []
-    wise_oldest = max(wise_ages) if wise_ages else None
-    wise_blocked = all(v is None for _, v in _wise_rate_cache.values()) if _wise_rate_cache else None
-
     integrations = {
         "ccxt": {"status": "live", "note": "exchanges via CCXT, refreshed every 5 min"},
-        "wise": {
-            "status": "blocked" if wise_blocked else ("ok" if wise_cached > 0 else "empty"),
-            "cached_corridors": wise_cached,
-            "oldest_cache_seconds": wise_oldest,
-            "note": "30 min TTL, batched 5 req + 0.5s delay",
-        },
+        "wise": {"status": "estimate", "note": "published fee on the base rate; nothing is read from Wise"},
         "bitso": cache_status(_bitso_cache),
         "coingecko": cache_status(_coingecko_cache),
         "valr": cache_status(_valr_cache),

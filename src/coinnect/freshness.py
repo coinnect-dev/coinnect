@@ -7,8 +7,8 @@ silently vanishing from /v1/providers/status.
 Kinds:
   live      - the rate comes from the provider's own endpoint
   estimate  - a published fee table multiplied by a reference FX rate
-  fee_table - the rate is live but the fee comes from a hand-kept table
-              (Wise: WISE_CORRIDORS; Yellow Card: API answers 401, static fees)
+              (includes Wise and Yellow Card: nothing is read from them)
+  fee_table - the rate is live but the fee comes from a hand-kept table (none today)
 """
 from __future__ import annotations
 
@@ -21,7 +21,9 @@ from coinnect import REFRESH_INTERVAL_S
 STALE_AFTER_S = 3 * REFRESH_INTERVAL_S
 
 # Providers whose fee is a hand-kept table even though the rate is live.
-FEE_TABLE_VIAS = frozenset({"Wise", "Yellow Card"})
+FEE_TABLE_VIAS: frozenset[str] = frozenset()
+# Providers we read nothing from: fee from their price list on the daily base rate.
+ESTIMATE_VIAS = frozenset({"Wise", "Yellow Card"})
 
 _state: dict[str, dict] = {}
 _last_refresh: dict = {"ts": 0.0, "dropped": Counter()}
@@ -34,7 +36,7 @@ def record(edges: list, estimate_vias: set[str], dropped: Counter | None = None,
     for via, n in counts.items():
         st = _state.setdefault(via, {"first_seen": now})
         kind = ("fee_table" if via in FEE_TABLE_VIAS
-                else "estimate" if via in estimate_vias else "live")
+                else "estimate" if via in estimate_vias or via in ESTIMATE_VIAS else "live")
         st.update(last_ok=now, edges=n, kind=kind)
     for via, st in _state.items():
         if via not in counts:
@@ -81,9 +83,8 @@ def coverage_line() -> str:
                 "for the current list.")
     return (f"{s['live_fresh']} rate sources answered live at the last refresh "
             f"(every {REFRESH_INTERVAL_S // 60} minutes), plus {s['estimates']} remittance "
-            f"services shown as estimates from their published fees and {s['fee_tables']} "
-            f"providers whose rate is live but whose fee comes from a hand-kept table. Current list with "
-            f"the age of each rate: GET /v1/providers/status.")
+            f"services shown as estimates from their published fees. "
+            f"Current list with the age of each rate: GET /v1/providers/status.")
 
 
 def reset() -> None:  # tests

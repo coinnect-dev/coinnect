@@ -153,7 +153,7 @@ The engine models the global money transfer landscape as a **weighted directed g
 
 | Type | Source | Fee | Badge | Example |
 |------|--------|-----|-------|---------|
-| **Live exchange** | CCXT order book, Wise API | Real bid/ask spread | LIVE | Binance BTC→MXN at 0.12% |
+| **Live exchange** | CCXT order book | Real bid/ask spread | LIVE | Binance BTC→MXN at 0.12% |
 | **Estimated provider** | Published fee tables | Static % | ESTIMATED | Wise INR→GBP at ~2.8% |
 | **Market rate bridge** | FX reference APIs | ~0.5% spread | ESTIMATED | USD→ETB via CurrencyAPI |
 | **P2P market** | Binance P2P, Yadio | Median of offers | LIVE/REFERENCE | USDT→PHP at 0.3% |
@@ -184,12 +184,11 @@ Exchange rates refresh every 3 minutes via a background asyncio task, pulling fr
 
 - **CCXT** — order book data from Binance, Gate, MEXC, Luno, BtcTurk, WhiteBIT, Bitvavo, Indodax and Bitso
 - **Binance P2P (live)** — real-time P2P USDT rates for 12 emerging market currencies (MXN, ARS, NGN, COP, VES, BRL, KES, GHS, PKR, BDT, TRY, UAH)
-- **Wise API** — live fiat rates for 80+ currencies
 - **Direct exchange APIs** — Bitso (LatAm), VALR (South Africa), WazirX (India), SatoshiTango (Argentina)
 - **Central bank official rates** — BCB (Brazil), TRM (Colombia), Bluelytics (Argentina), NBP (Poland), CNB (Czech Republic), NBU (Ukraine), NBG (Georgia), BOI (Israel), BNR (Romania)
 - **Reference rates** — CoinGecko, Yadio (LatAm P2P), Frankfurter (ECB), FloatRates, CurrencyAPI, CriptoYa (Argentina)
 - **Calculator** — x-rates.com
-- **Published fee tables** — 21 remittance providers (labeled `~est.`)
+- **Published fee tables** — remittance providers, Wise and Yellow Card included (labeled `~est.`), on a daily reference rate from the European Central Bank and Banca d'Italia through Frankfurter
 
 Companies whose terms do not allow publishing their live rates without permission are not read; see coinnect.bot/sources.
 
@@ -365,7 +364,7 @@ Providers without a live public API are included with fees from published pricin
 
 **P2P live rates:** Binance P2P (12 emerging market currencies: MXN, ARS, NGN, COP, VES, BRL, KES, GHS, PKR, BDT, TRY, UAH), Yadio (LatAm P2P)
 
-**Fiat transfer (live API):** Wise (80+ currencies)
+**Fiat transfer (estimate):** Wise
 
 **Central bank official rates (9):** BCB (Brazil), TRM (Colombia), Bluelytics (Argentina blue rate), NBP (Poland), CNB (Czech Republic), NBU (Ukraine), NBG (Georgia), BOI (Israel), BNR (Romania)
 
@@ -452,7 +451,7 @@ Every route in Coinnect carries an **accuracy score** (0.0–1.0) reflecting the
 | Source type | Score | Meaning |
 |-------------|-------|---------|
 | Live exchange API (order book) | 1.0 | Real-time bid/ask from exchange |
-| Live FX API (Wise, etc.) | 0.95 | Provider's own rate, refreshed every 3 min |
+| Live FX API | 0.95 | Provider's own rate, refreshed every 3 min |
 | Central bank reference | 0.90 | Official rate, updated daily |
 | P2P market monitor | 0.80 | Aggregated from multiple P2P listings |
 | Published fee table + live FX | 0.60 | Known fee structure applied to live mid-market rate |

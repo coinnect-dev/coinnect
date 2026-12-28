@@ -13,7 +13,7 @@
       sub: 'Coinnect compares money transfer apps, banks and crypto routes. Free, no commissions from anyone, and every number says where it comes from.',
       corridor: 'Corridor', from: 'From', to: 'To', amount: 'Amount', swap: 'Swap currencies',
       find: 'Find a corridor', find_ph: 'Country or currency: mexico, nigeria, brl',
-      snap: 'Market rate: the median of every fresh reference source, listed under the answer, including <a href="https://www.exchangerate-api.com" rel="noopener">Exchange Rate API</a>. Quotes refresh every 5 minutes.',
+      snap: 'Market rate: the median of every fresh reference source, listed under the answer, including <a href="https://tassidicambio.bancaditalia.it/" rel="noopener">ECB &amp; Banca d\'Italia</a>. Quotes refresh every 5 minutes.',
       f_all: 'All', f_transfer: 'Apps and banks', f_crypto: 'Crypto and P2P', filter_label: 'Kind of route',
       to_word: 'to',
       lead_send: 'Send <strong>{amt} {from}</strong>.',
@@ -38,7 +38,7 @@
       above_note: ' Above the market rate usually means a peer-to-peer premium or a thin order book, with a size limit and a payment method to match.',
       s_live: 'Live price', s_estimate: 'Published fee', s_survey: 'Survey price', s_table: 'Live rate, fee table',
       n_live: 'Quotes from the sources, answered in the last refresh cycle',
-      n_estimate: 'Fee from the provider\'s published price list, checked by hand; the rate is live',
+      n_estimate: 'Fee from the provider’s published price list, checked by hand, on a daily reference rate; not a live quote',
       n_survey: 'World Bank price survey, not a live quote',
       n_table: 'The rate is live; the fee comes from a hand-kept table',
       fee_spread: 'fee and spread {v}%',
@@ -69,10 +69,10 @@
       mk_one: 'Market rate {rate} {to} per {from}: one source', mk_official: 'official', mk_official_src: 'Official rate · {name}', mk_official_line: 'Official rate, {name}: {rate} {to} per {from}. A published reference, not a place where you can exchange money.', dex_note: 'DEX: an on-chain swap in your own wallet. You pay network gas. The price is a quote, not a firm offer, and Coinnect never executes a trade.', noexec_title: 'No venue we track can carry {from} to {to} today', noexec_body: 'We only list routes a person can actually do. The reference rate is shown below so you can compare any quote you get elsewhere.', mk_ago_min: '{m} min ago', mk_ago_h: '{h} h ago', mk_ago_now: 'just now',
       mk_rule: 'Rule: the median of the fresh sources (market feeds within 2 hours, central banks within 72 hours). The official rate is shown apart. Above 3% apart we show the band, not a rate.',
       method_p3: '<strong>Market rate</strong> is the median of every fresh reference source (central banks, the ECB, rate aggregators). One wrong feed cannot move it. When sources differ by more than 3% we show the band instead of one rate.',
-      credits: 'Credits: central-bank rates come from each bank\u2019s own public service (Bank of Canada Valet, Banco de M\u00e9xico through Frankfurter, and others). Remittance prices include the World Bank Remittance Prices Worldwide survey (CC BY 4.0). Reference rates include Exchange Rate API (exchangerate-api.com).',
-      counted_h: 'What is counted', counted_1: 'Trading fee and spread at every exchange step.', counted_2: 'The fee a transfer service publishes, with the rate live.', counted_3: 'Time: the sum of the usual time of each step.',
+      credits: 'Credits: central-bank rates come from each bank\u2019s own public service (Bank of Canada Valet, Banco de M\u00e9xico through Frankfurter, and others). Remittance prices include the World Bank Remittance Prices Worldwide survey (CC BY 4.0). Reference rates include European Central Bank, Banca d\'Italia (tassidicambio.bancaditalia.it), FloatRates, fawazahmed0/exchange-api.',
+      counted_h: 'What is counted', counted_1: 'Trading fee and spread at every exchange step.', counted_2: 'The fee a transfer service publishes, on a daily reference rate. It is an estimate, not a live quote.', counted_3: 'Time: the sum of the usual time of each step.',
       notc_h: 'What is not counted', notc_1: 'Deposit and withdrawal fees, and network fees on chain.', notc_2: 'Peer-to-peer ad limits, payment method fit, and identity checks.', notc_3: 'Taxes, and your bank’s own charges for receiving money.',
-      kinds: '<strong>Four kinds of price.</strong> <em>Live</em>: a source answered in the last cycle. <em>Estimate</em>: a fee from the provider’s price page, checked by hand. <em>Survey</em>: the World Bank’s price survey. <em>Fee table</em>: a live rate with a hand-kept fee. Only Live is a quote.',
+      kinds: '<strong>Three kinds of price.</strong> <em>Live</em>: a source answered in the last cycle. <em>Estimate</em>: a fee from the provider’s price page, checked by hand, on a daily reference rate. <em>Survey</em>: the World Bank’s price survey. Only Live is a quote.',
       src_h: 'Where the numbers come from',
       f_live: 'Live sources answering', f_est: 'Estimates from published prices', f_last: 'Last full refresh', f_int: 'Refresh interval', f_int_v: 'every 5 minutes',
       of: '{a} of {b}', providers: '{n} providers', src_all: 'Every source with its state', sources_n: '{n} sources', source_1: '1 source',
@@ -87,7 +87,7 @@
       back: 'Back',
       s_title: 'Every source we compare, with its state',
       s_h1: 'Every source, and its state',
-      s_intro: '{live} live sources, {fee} fee-table providers and {est} estimate providers. Last full refresh {last}. A source that never answers is shown here as not answering, not left out.',
+      s_intro: '{live} live sources and {est} estimate providers. Last full refresh {last}. A source that never answers is shown here as not answering, not left out.',
       g_ex: 'Exchanges and brokers', g_p2p: 'Peer-to-peer and local markets', g_cb: 'Central banks (reference only)', g_wise: 'Money transfer: live rate', g_est: 'Money transfer: published prices', g_other: 'Other reference sources',
       p_live: 'Live', p_est: 'Estimate', p_fee: 'Fee table', p_stale: 'Not answering',
       d_live: '{n} prices, refreshed with the last cycle', d_daily: '{n} prices, last read {m} min ago', d_est: 'Published fee, checked 2026-Q1', d_fee: 'Live rate, fee from a hand-kept table', d_stale: 'No fresh answer',
@@ -105,7 +105,7 @@
       sub: 'Coinnect compara apps de envío de dinero, bancos y rutas cripto. Gratis, sin comisiones de nadie, y cada número dice de dónde sale.',
       corridor: 'Corredor', from: 'Desde', to: 'Hacia', amount: 'Monto', swap: 'Invertir monedas',
       find: 'Buscar un corredor', find_ph: 'País o moneda: méxico, nigeria, brl',
-      snap: 'Tipo de mercado: la mediana de todas las fuentes de referencia recientes, listadas bajo la respuesta, incluida <a href="https://www.exchangerate-api.com" rel="noopener">Exchange Rate API</a>. Las cotizaciones se actualizan cada 5 minutos.',
+      snap: 'Tipo de mercado: la mediana de todas las fuentes de referencia recientes, listadas bajo la respuesta, incluida <a href="https://tassidicambio.bancaditalia.it/" rel="noopener">ECB &amp; Banca d\'Italia</a>. Las cotizaciones se actualizan cada 5 minutos.',
       f_all: 'Todas', f_transfer: 'Apps y bancos', f_crypto: 'Cripto y P2P', filter_label: 'Tipo de ruta',
       to_word: 'a',
       lead_send: 'Envía <strong>{amt} {from}</strong>.',
@@ -130,7 +130,7 @@
       above_note: ' Estar por encima del tipo de mercado suele ser una prima entre personas o un libro de órdenes delgado, con límite de monto y un método de pago a juego.',
       s_live: 'Precio en vivo', s_estimate: 'Comisión publicada', s_survey: 'Precio de encuesta', s_table: 'Tipo en vivo, tabla de comisión',
       n_live: 'Cotizaciones de las fuentes, respondidas en el último ciclo',
-      n_estimate: 'Comisión de la lista de precios publicada del proveedor, revisada a mano; el tipo de cambio es en vivo',
+      n_estimate: 'Comisión de la lista de precios publicada del proveedor, revisada a mano, sobre un tipo de referencia diario; no es una cotización en vivo',
       n_survey: 'Encuesta de precios del Banco Mundial, no es una cotización en vivo',
       n_table: 'El tipo de cambio es en vivo; la comisión sale de una tabla hecha a mano',
       fee_spread: 'comisión y diferencial {v}%',
@@ -161,10 +161,10 @@
       mk_one: 'Tipo de mercado {rate} {to} por {from}: una fuente', mk_official: 'oficial', mk_official_src: 'Tipo de cambio oficial · {name}', mk_official_line: 'Tipo de cambio oficial, {name}: {rate} {to} por {from}. Es una referencia publicada, no un lugar donde puedas cambiar dinero.', dex_note: 'DEX: un cambio en la cadena, desde tu propia billetera. Pagas la comisión de red (gas). El precio es una cotización, no una oferta en firme, y Coinnect nunca ejecuta una operación.', noexec_title: 'Hoy ningún sitio que seguimos puede llevar {from} a {to}', noexec_body: 'Sólo mostramos rutas que una persona puede hacer de verdad. Abajo va el tipo de referencia para que compares cualquier cotización que te den en otro lado.', mk_ago_min: 'hace {m} min', mk_ago_h: 'hace {h} h', mk_ago_now: 'ahora mismo',
       mk_rule: 'Regla: la mediana de las fuentes recientes (feeds de mercado de las últimas 2 horas, bancos centrales de las últimas 72). El tipo oficial se muestra aparte. Con más de 3% de diferencia mostramos la banda, no un tipo.',
       method_p3: '<strong>Tipo de mercado</strong> es la mediana de todas las fuentes de referencia recientes (bancos centrales, el BCE, agregadores). Un feed equivocado no lo mueve. Si las fuentes difieren más de 3% mostramos la banda en vez de un solo tipo.',
-      credits: 'Cr\u00e9ditos: las tasas de bancos centrales vienen del servicio p\u00fablico de cada banco (Bank of Canada Valet, Banco de M\u00e9xico a trav\u00e9s de Frankfurter y otros). Los precios de remesas incluyen la encuesta Remittance Prices Worldwide del Banco Mundial (CC BY 4.0). Las tasas de referencia incluyen Exchange Rate API (exchangerate-api.com).',
-      counted_h: 'Qué se cuenta', counted_1: 'Comisión y diferencial en cada paso por exchange.', counted_2: 'La comisión que publica el servicio de transferencia, con el tipo de cambio en vivo.', counted_3: 'Tiempo: la suma del tiempo habitual de cada paso.',
+      credits: 'Cr\u00e9ditos: las tasas de bancos centrales vienen del servicio p\u00fablico de cada banco (Bank of Canada Valet, Banco de M\u00e9xico a trav\u00e9s de Frankfurter y otros). Los precios de remesas incluyen la encuesta Remittance Prices Worldwide del Banco Mundial (CC BY 4.0). Las tasas de referencia incluyen European Central Bank, Banca d\'Italia (tassidicambio.bancaditalia.it), FloatRates, fawazahmed0/exchange-api.',
+      counted_h: 'Qué se cuenta', counted_1: 'Comisión y diferencial en cada paso por exchange.', counted_2: 'La comisión que publica el servicio de transferencia, sobre un tipo de referencia diario. Es una estimación, no una cotización en vivo.', counted_3: 'Tiempo: la suma del tiempo habitual de cada paso.',
       notc_h: 'Qué no se cuenta', notc_1: 'Comisiones de depósito y retiro, y comisiones de red en cadena.', notc_2: 'Límites de anuncios entre personas, método de pago e identidad.', notc_3: 'Impuestos y los cargos de tu banco por recibir dinero.',
-      kinds: '<strong>Cuatro tipos de precio.</strong> <em>En vivo</em>: una fuente respondió en el último ciclo. <em>Estimación</em>: una comisión de la página de precios del proveedor, revisada a mano. <em>Encuesta</em>: la encuesta de precios del Banco Mundial. <em>Tabla de tarifas</em>: tipo de cambio en vivo con comisión hecha a mano. Solo En vivo es una cotización.',
+      kinds: '<strong>Tres tipos de precio.</strong> <em>En vivo</em>: una fuente respondió en el último ciclo. <em>Estimación</em>: una comisión de la página de precios del proveedor, revisada a mano, sobre un tipo de referencia diario. <em>Encuesta</em>: la encuesta de precios del Banco Mundial. Solo En vivo es una cotización.',
       src_h: 'De dónde salen los números',
       f_live: 'Fuentes en vivo que responden', f_est: 'Estimaciones de precios publicados', f_last: 'Última actualización completa', f_int: 'Intervalo de actualización', f_int_v: 'cada 5 minutos',
       of: '{a} de {b}', providers: '{n} proveedores', src_all: 'Todas las fuentes con su estado', sources_n: '{n} fuentes', source_1: '1 fuente',
@@ -179,7 +179,7 @@
       back: 'Volver',
       s_title: 'Todas las fuentes que comparamos, con su estado',
       s_h1: 'Cada fuente y su estado',
-      s_intro: '{live} fuentes en vivo, {fee} proveedores con tabla de comisiones y {est} con estimación. Última actualización completa {last}. Una fuente que nunca responde aparece aquí como sin responder, no se esconde.',
+      s_intro: '{live} fuentes en vivo y {est} proveedores con estimación. Última actualización completa {last}. Una fuente que nunca responde aparece aquí como sin responder, no se esconde.',
       g_ex: 'Exchanges y casas de cambio', g_p2p: 'Mercados entre personas y locales', g_cb: 'Bancos centrales (solo referencia)', g_wise: 'Transferencia de dinero: tipo de cambio en vivo', g_est: 'Transferencia de dinero: precios publicados', g_other: 'Otras fuentes de referencia',
       p_live: 'En vivo', p_est: 'Estimación', p_fee: 'Tabla de comisiones', p_stale: 'Sin responder',
       d_live: '{n} precios, actualizados en el último ciclo', d_daily: '{n} precios, última lectura hace {m} min', d_est: 'Comisión publicada, revisada 2026-T1', d_fee: 'Tasa en vivo, comisión de una tabla mantenida a mano', d_stale: 'Sin respuesta reciente',
@@ -195,7 +195,7 @@
   var CODES = LANGS.map(function (l) { return l[0]; });
   var RTL = { ar: 1, ur: 1 };
   var LOCALE = { 'es': 'es-MX', 'pt': 'pt-BR' };
-  var SITE_V = '2026.12.28.4';
+  var SITE_V = '2026.12.28.5';
   function pick(code) {
     if (!code) return null; code = String(code);
     if (CODES.indexOf(code) >= 0) return code;
@@ -212,11 +212,19 @@
     var qs = new URLSearchParams(location.search).get('lang'), sv = localStorage.getItem('coinnect_lang');
     lang = pick(qs) || pick(sv) || pick(navigator.language) || 'en';
   } catch (e) {}
+  // These translations still describe the sources as before 2026-12-28: English until they are redone.
+  var STALE = ['snap', 'credits', 'n_estimate', 'counted_2', 'kinds', 's_intro'];
   function loadLang(l, done) {
     if (T[l] || l === 'en') return done();
     var sc = document.createElement('script');
     sc.src = '/static/i18n/site/' + l + '.js?v=' + SITE_V;
-    sc.onload = function () { if (window.SiteLocales && window.SiteLocales[l]) T[l] = window.SiteLocales[l]; done(); };
+    sc.onload = function () {
+      if (window.SiteLocales && window.SiteLocales[l]) {
+        T[l] = window.SiteLocales[l];
+        STALE.forEach(function (k) { delete T[l][k]; });
+      }
+      done();
+    };
     sc.onerror = function () { done(); };  // missing bundle: t() falls back to English, never to a raw key
     document.head.appendChild(sc);
   }

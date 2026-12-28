@@ -309,8 +309,8 @@ async def exchanges():
             {"name": name.capitalize(), "type": "crypto_exchange", "api": "ccxt"}
             for name in SUPPORTED_EXCHANGES
         ] + [
-            {"name": "Wise", "type": "fiat_transfer", "api": "wise"},
-            {"name": "Yellow Card", "type": "crypto_to_fiat", "api": "yellowcard", "region": "Africa"},
+            {"name": "Wise", "type": "fiat_transfer", "api": "estimate"},
+            {"name": "Yellow Card", "type": "crypto_to_fiat", "api": "estimate", "region": "Africa"},
         ],
         "removed": list(removed.REMOVED),
     }

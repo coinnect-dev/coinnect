@@ -76,7 +76,6 @@ def export_day_csv(date_str: str) -> str | None:
         'MEXC','Luno','Gemini','Bithumb','Bitflyer',
         'BtcTurk','IndependentReserve','WhiteBIT','Bitso',
         'VALR','WazirX','SatoshiTango','Binance P2P (live)','Uphold'}
-    LIVE_FX = {'Wise'}
     CENTRAL_BANKS = {'BCB PTAX (BR)','TRM (CO)','Bluelytics (AR)',
         'NBP (PL)','CNB (CZ)','NBU (UA)','NBG (GE)','BOI (IL)','BNR (RO)','NRB (NP)'}
     P2P_MONITORS = {'Binance P2P','Yadio (P2P)'}
@@ -85,8 +84,6 @@ def export_day_csv(date_str: str) -> str | None:
         """Rate accuracy score per whitepaper Section 10."""
         if any(p in via for p in LIVE_EXCHANGES):
             return 1.0
-        if any(p in via for p in LIVE_FX):
-            return 0.95
         if any(p in via for p in CENTRAL_BANKS):
             return 0.90
         if any(p in via for p in P2P_MONITORS):
@@ -105,7 +102,7 @@ def export_day_csv(date_str: str) -> str | None:
             via = route.get("via", "")
             if removed.is_removed(via):
                 continue
-            has_api = any(p in via for p in LIVE_EXCHANGES | LIVE_FX)
+            has_api = any(p in via for p in LIVE_EXCHANGES)
             score = accuracy_score(via)
             dw.writerow([
                 r["captured_at"], r["from_currency"], r["to_currency"], r["amount"],

@@ -4,15 +4,14 @@ Yellow Card adapter — African crypto-to-fiat exchange.
 Yellow Card operates in Nigeria (NGN), Ghana (GHS), Kenya (KES), Uganda (UGX),
 Tanzania (TZS), Rwanda (RWF), Cameroon (XAF), and others.
 
-Their public sandbox/ticker API does not require auth for rate lookups.
-We use their quote endpoint with a fallback to static fee estimates when
-the API is unavailable.
+These are estimates: a static fee on top of the daily base rate (coinnect.base_rates).
 
 Yellow Card API docs: https://developers.yellowcard.io
 """
 
 import logging
-import httpx
+
+from coinnect import base_rates
 from coinnect.routing.engine import Edge
 
 logger = logging.getLogger(__name__)
@@ -35,56 +34,15 @@ YELLOWCARD_CORRIDORS: list[tuple] = [
     ("USDT", "KES", 0.75, 20),
 ]
 
-RATES_URL = "https://open.er-api.com/v6/latest/{base}"
-
-# Cache keyed by base currency, with TTL
-import time
-
-_rate_cache: dict[str, tuple[float, dict]] = {}  # base → (timestamp, rates)
-_RATE_CACHE_TTL = 300  # 5 minutes
-
-
-async def _fetch_rates(base: str, client: httpx.AsyncClient) -> dict[str, float]:
-    now = time.monotonic()
-    if base in _rate_cache:
-        cached_at, rates = _rate_cache[base]
-        if now - cached_at < _RATE_CACHE_TTL:
-            return rates
-    try:
-        r = await client.get(RATES_URL.format(base=base), timeout=5)
-        data = r.json()
-        if data.get("result") == "success":
-            rates = data.get("rates", {})
-            _rate_cache[base] = (now, rates)
-            return rates
-    except Exception as e:
-        logger.warning(f"Yellow Card rate fetch failed for {base}: {e}")
-        if base in _rate_cache:
-            return _rate_cache[base][1]
-    return {}
-
-
 async def get_yellowcard_edges() -> list[Edge]:
     """Return Yellow Card conversion edges for African fiat corridors."""
     edges = []
-    bases_needed = {from_ for from_, _, _, _ in YELLOWCARD_CORRIDORS}
-
-    try:
-        import asyncio
-        async with httpx.AsyncClient() as client:
-            rate_maps = dict(zip(
-                bases_needed,
-                await asyncio.gather(*[_fetch_rates(b, client) for b in bases_needed])
-            ))
-    except Exception as e:
-        logger.warning(f"Yellow Card adapter failed: {e}")
-        return []
+    rates = await base_rates.usd_rates()
 
     for from_, to_, fee, minutes in YELLOWCARD_CORRIDORS:
-        rates = rate_maps.get(from_, {})
-        rate = rates.get(to_, 1.0)
-        if rate == 0:
-            rate = 1.0
+        rate = base_rates.cross(rates, from_, to_)
+        if rate is None:
+            continue  # no base rate: no price, never a made-up one
         region = _region(to_)
         edges.append(Edge(
             from_currency=from_,

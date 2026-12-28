@@ -21,7 +21,7 @@ from coinnect import removed
 from coinnect.routing.engine import Edge
 from coinnect.routing.venue_terms import (
     BITSO_TAKER_DEFAULT, BITSO_TAKER_PCT, CRIPTOYA_MAX_USDT, CRIPTOYA_QUOTED_USDT,
-    VALR_TAKER_PCT,
+    GEMINI_STABLE_PCT, GEMINI_TAKER_PCT, VALR_TAKER_PCT,
 )
 
 logger = logging.getLogger(__name__)
@@ -1724,8 +1724,7 @@ async def get_coinbase_edges() -> list[Edge]:
 
 # ── Gemini (USD pairs) ───────────────────────────────────────────────────
 
-GEMINI_PAIRS = {"btcusd": ("BTC", "USD"), "ethusd": ("ETH", "USD")}
-GEMINI_FEE = 0.35
+GEMINI_PAIRS = {"btcusd": ("BTC", "USD"), "ethusd": ("ETH", "USD"), "usdtusd": ("USDT", "USD"), "usdcusd": ("USDC", "USD")}
 
 
 async def get_gemini_edges() -> list[Edge]:
@@ -1750,7 +1749,7 @@ async def get_gemini_edges() -> list[Edge]:
                         continue
 
                     spread_pct = ((ask - bid) / ask) * 100
-                    total_cost = round(GEMINI_FEE + spread_pct, 3)
+                    total_cost = round((GEMINI_STABLE_PCT if base in ("USDT", "USDC") else GEMINI_TAKER_PCT) + spread_pct, 3)
 
                     edges.append(Edge(
                         from_currency=base,

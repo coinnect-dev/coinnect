@@ -13,7 +13,7 @@ def step(via, text="x"):
 def test_state_live_estimate_table_survey():
     assert annotate.route_state([step("Binance"), step("Binance P2P (live)")], KINDS)[0] == "live"
     assert annotate.route_state([step("Binance"), step("Western Union")], KINDS)[0] == "estimate"
-    assert annotate.route_state([step("Wise")], KINDS)[0] == "table"
+    assert annotate.route_state([step("Wise")], KINDS)[0] == "estimate"
     assert annotate.route_state([step("Western Union", "fee from World Bank RPW, Q1 2025")], KINDS)[0] == "survey"
 
 

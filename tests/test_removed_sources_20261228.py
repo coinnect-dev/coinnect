@@ -9,7 +9,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from coinnect import freshness, removed, source_health
+from coinnect import base_rates, freshness, removed, sanity, source_health
 from coinnect import main as m
 from coinnect.db import history
 from coinnect.exchanges import ccxt_adapter, new_sources, remittance_adapter, wise_adapter, yellowcard_adapter
@@ -43,7 +43,7 @@ def test_other_sources_stay(name):
 def test_nothing_that_fetches_is_left():
     assert not [n for n in ccxt_adapter.SUPPORTED_EXCHANGES if removed.is_removed(n)]
     code = "\n".join(p.read_text() for p in [SRC / "main.py", *(SRC / "exchanges").glob("*.py")])
-    for host in ("buda.com/api", "okx.com/v3", "api.foxbit", "api.coindcx",
+    for host in ("open.er-api.com", "wise.com/rates", "buda.com/api", "okx.com/v3", "api.foxbit", "api.coindcx",
                  "tcmb.gov.tr", "tgju.org", "ccxt.kraken", "ccxt.bybit", "ccxt.okx", "ccxt.kucoin", "ccxt.bitget",
                  "ccxt.htx", "ccxt.cryptocom", "ccxt.bitstamp"):
         assert host not in code, host
@@ -63,18 +63,48 @@ def test_a_refresh_cannot_bring_them_back(monkeypatch, tmp_path):
     async def nothing(*a, **k):
         return []
 
+    async def no_rates(client=None):
+        return {}
+
     from coinnect.exchanges import dex_adapter, direct_api_adapter
     for mod in (direct_api_adapter, new_sources, wise_adapter, yellowcard_adapter, remittance_adapter, dex_adapter):
         for attr in dir(mod):
             if attr.startswith("get_") and attr.endswith("_edges"):
                 monkeypatch.setattr(mod, attr, nothing)
     monkeypatch.setattr(ccxt_adapter, "get_all_edges", leaked)
+    monkeypatch.setattr(base_rates, "usd_rates", no_rates)
     monkeypatch.setattr(history, "DB_PATH", tmp_path / "h.db")
     monkeypatch.setattr(m, "_record_tracked_corridors", nothing)
     history.init_db()
     freshness.reset()
     asyncio.run(m._refresh_once(force=True))
     assert [e.via for e in m.get_cached_edges()] == ["Binance"]
+
+
+def test_missing_base_rate_means_no_price(monkeypatch):
+    async def only_mxn(client=None):
+        return {"USD": 1.0, "MXN": 19.0}
+
+    monkeypatch.setattr(base_rates, "usd_rates", only_mxn)
+    for get in (wise_adapter.get_wise_edges, wise_adapter.get_traditional_edges,
+                remittance_adapter.get_remittance_edges, yellowcard_adapter.get_yellowcard_edges):
+        for e in asyncio.run(get()):
+            assert {e.from_currency, e.to_currency} <= {"USD", "MXN", "USDT", "USDC"}
+            assert e.exchange_rate != 1.0 or e.from_currency == e.to_currency
+    assert asyncio.run(wise_adapter.get_wise_edges())
+
+
+def test_base_rate_merge_and_cross():
+    today = date.today().isoformat()
+    bank = base_rates.parse_frankfurter([{"quote": "MXN", "rate": 19.0, "date": today},
+                                         {"quote": "KWD", "rate": 0.2984, "date": today},
+                                         {"quote": "OLD", "rate": 5.0, "date": "2020-01-01"}])
+    rates = base_rates.merge(bank, {"BYN": 3.0, "MXN": 99.0}, {"KWD": 0.3125, "ZWL": 66000.0, "BGN": 1.82, "BTC": 0.00001})
+    assert rates["MXN"] == 19.0 and rates["BYN"] == 3.0 and rates["BGN"] == 1.82 and rates["KWD"] == 0.3125
+    assert "ZWL" not in rates and "OLD" not in rates and "BTC" not in rates   # no coin gets a bank rate
+    assert base_rates.cross(rates, "USDC", "MXN") == 19.0
+    assert base_rates.cross(rates, "USD", "XXX") is None
+    assert "ECB,BDI" == base_rates.FRANKFURTER_PARAMS["providers"]  # never the default blend
 
 
 def test_sources_page_lists_each_company_with_its_terms():
@@ -196,6 +226,20 @@ def test_a_corridor_left_with_nothing_says_so():
     assert r.routes == []
 
 
+def test_sudan_has_no_base_rate_at_all():
+    """Its official and market rates are far apart: one number would be wrong for somebody."""
+    assert "SDG" not in base_rates.merge({"SDG": 600.0, "MXN": 19.9}, {"SDG": 600.2}, {"SDG": 600.1})
+
+
+def test_a_base_rate_too_old_is_not_used(monkeypatch):
+    monkeypatch.setattr(base_rates, "_cache", {"rates": {"MXN": 19.9}, "ts": time.monotonic() - base_rates.MAX_AGE_S - 1, "filled": {}})
+
+    async def down(*a, **k):
+        return {}
+    monkeypatch.setattr(base_rates, "_read", down)
+    assert asyncio.run(base_rates.usd_rates()) == {}
+
+
 def test_a_saved_snapshot_that_never_had_routes_blames_nobody(monkeypatch, tmp_path):
     monkeypatch.setattr(history, "DB_PATH", tmp_path / "h.db")
     history.init_db()
@@ -206,3 +250,19 @@ def test_a_saved_snapshot_that_never_had_routes_blames_nobody(monkeypatch, tmp_p
     conn.close()
     r = client.get("/rates/1")
     assert r.status_code == 200 and "no routes" in r.text and "terms" not in r.text
+
+
+def test_sanity_uses_the_base_rate():
+    assert sanity.reference_age_s() == base_rates.age_s()
+
+
+def test_floatrates_numbers_sent_as_text_count():
+    assert base_rates.parse_floatrates({"syp": {"code": "SYP", "rate": "122.03"}, "x": {"code": "XXX", "rate": "n/a"}}) == {"SYP": 122.03}
+
+
+def test_a_gap_filled_rate_is_not_labelled_as_the_banks(monkeypatch):
+    filled = base_rates.filled_from({"MXN": 19.9, "SYP": 134.5}, {"SYP": 122.0, "BYN": 3.0}, {"MMK": 2100.0})
+    monkeypatch.setitem(base_rates._cache, "filled", filled)
+    assert base_rates.label("USD", "MXN") == base_rates.LABEL
+    assert base_rates.label("USD", "SYP") == "FloatRates"
+    assert base_rates.label("MXN", "MMK") == base_rates.LABEL + " + fawazahmed0 currency-api"

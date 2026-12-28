@@ -9,23 +9,20 @@ That is a published survey, NOT a live quote, and the instructions say so with t
 period ("World Bank RPW, Q1 2025"). Corridors RPW does not cover keep the
 hand-researched static fee and are labeled "~est.".
 
-Exchange rates use open.er-api.com. Users should verify on the provider's site
+Exchange rates are the daily base rate (coinnect.base_rates). Users should verify on the provider's site
 before transacting.
 
 Static estimates: each provider's published pricing page, verified 2025-Q4 / 2026-Q1.
 """
 
-import asyncio
 import csv
 import logging
 from pathlib import Path
 
-import httpx
+from coinnect import base_rates
 from coinnect.routing.engine import Edge
 
 logger = logging.getLogger(__name__)
-
-RATES_URL = "https://open.er-api.com/v6/latest/{base}"
 
 # ── Provider corridor definitions ──────────────────────────────────────────
 # Format: (from_currency, to_currency, fee_pct, estimated_minutes, note)
@@ -636,34 +633,6 @@ ALL_STATIC_PROVIDERS = [
 ]
 
 
-# ── Rate fetch (shared cache with TTL) ─────────────────────────────────────
-import time
-
-_rate_cache: dict[str, tuple[float, dict]] = {}  # base → (timestamp, rates)
-_RATE_CACHE_TTL = 300  # 5 minutes
-
-
-async def _fetch_rates(base: str, client: httpx.AsyncClient) -> dict[str, float]:
-    now = time.monotonic()
-    if base in _rate_cache:
-        cached_at, rates = _rate_cache[base]
-        if now - cached_at < _RATE_CACHE_TTL:
-            return rates
-    try:
-        r = await client.get(RATES_URL.format(base=base), timeout=5)
-        data = r.json()
-        if data.get("result") == "success":
-            rates = data.get("rates", {})
-            _rate_cache[base] = (now, rates)
-            return rates
-    except Exception as e:
-        logger.warning(f"Remittance adapter rate fetch failed for {base}: {e}")
-        # Return stale cache if available
-        if base in _rate_cache:
-            return _rate_cache[base][1]
-    return {}
-
-
 RPW_DIR = Path(__file__).resolve().parent.parent / "data"
 
 
@@ -736,30 +705,17 @@ async def get_remittance_edges() -> list[Edge]:
     """Return edges for all static remittance providers."""
     all_corridors = build_corridors()
 
-    bases_needed = {from_ for _, from_, _, _, _, _ in all_corridors}
+    rates = await base_rates.usd_rates()
 
-    try:
-        async with httpx.AsyncClient() as client:
-            rate_maps = dict(zip(
-                bases_needed,
-                await asyncio.gather(*[_fetch_rates(b, client) for b in bases_needed])
-            ))
-    except Exception as e:
-        logger.warning(f"Remittance adapter failed: {e}")
-        return []
-
-    # Crypto tickers that open.er-api.com doesn't have — skip these corridors
-    # (they're handled by ccxt_adapter with real live rates)
+    # Crypto corridors are handled by the exchange adapters with real live rates
     CRYPTO_TICKERS = {"BTC", "ETH", "USDC", "USDT", "BNB", "SOL", "XRP", "DOGE", "DAI"}
 
     edges = []
     for provider, from_, to_, fee, minutes, note in all_corridors:
-        # Skip corridors involving crypto — FX API doesn't have real rates for these
         if from_ in CRYPTO_TICKERS or to_ in CRYPTO_TICKERS:
             continue
-        rates = rate_maps.get(from_, {})
-        rate = rates.get(to_, 0)
-        if rate <= 0:
+        rate = base_rates.cross(rates, from_, to_)
+        if rate is None:
             continue  # Skip corridors with no real rate data
         min_amt, max_amt = PROVIDER_LIMITS.get(provider, (0.01, 1_000_000.0))
         edges.append(Edge(

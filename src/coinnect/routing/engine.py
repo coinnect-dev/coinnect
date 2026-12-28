@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, UTC
 
 from coinnect.routing.chains import hop_ok, is_dex
-from coinnect.routing.fiat_access import leg_offered, venue_serves
+from coinnect.routing.fiat_access import FIAT_HUBS, leg_offered, venue_access, venue_serves
 from coinnect.routing.roles import REFERENCE, REFERENCE_NAMES, is_executable, role_of
 
 
@@ -69,15 +69,6 @@ class Edge:
 # multiplied routing CPU by ~50x and never produced a route that was returned.
 # Currencies of comprehensively sanctioned countries are left out on purpose.
 CRYPTO_HUBS = frozenset({"USDT", "USDC", "DAI", "BTC", "ETH"})
-FIAT_HUBS = frozenset("""
-    AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP
-    BYN BZD CAD CDF CHF CLP CNY COP CRC CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP
-    GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD ISK JMD JOD JPY KES KGS KHR
-    KMF KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK
-    MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RWF SAR
-    SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SZL THB TJS TMT TND TOP TRY TTD TWD TZS
-    UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL
-""".split())
 ROUTING_HUBS = CRYPTO_HUBS | FIAT_HUBS
 
 # Which sources are venues and which are published rates lives in routing/roles.py.
@@ -279,6 +270,28 @@ def _simpler_first(routes: list[Route]) -> list[Route]:
         left.remove(pick)
         out.append(pick)
     return out
+
+
+# How much more a route has to deliver to be first when we could not confirm that every exchange the sender uses takes
+# people from their country. If one does not, the sender finds out after signing up and has no route at all; 1 % is also
+# more than the network and bank fees our figures leave out, so a smaller lead may not be one.
+WORTH_AN_UNKNOWN = 0.01
+
+
+def _unconfirmed(via: str, start: str, to_currency: str) -> bool:
+    """The sender takes every step that ends in a coin; the payout is the receiver's. Transfer services do not sell coins."""
+    return to_currency not in FIAT_HUBS and venue_access(via, start) == "unconfirmed"
+
+
+def _usable_first(routes: list[Route]) -> list[Route]:
+    """Give the first place to the best route with every sender's step confirmed, unless the unconfirmed one adds WORTH_AN_UNKNOWN."""
+    def unknown(r: Route) -> bool:
+        return any(_unconfirmed(s.via, r.steps[0].from_currency, s.to_currency) for s in r.steps)
+    if routes and unknown(routes[0]):
+        known = next((r for r in routes if not unknown(r)), None)
+        if known and known.they_receive * (1 + WORTH_AN_UNKNOWN) > routes[0].they_receive:
+            return [known] + [r for r in routes if r is not known]
+    return routes
 
 
 def _amount_valid(edges: list[Edge], amount: float, start: str) -> list[Edge]:
@@ -491,7 +504,11 @@ def build_raw_and_public_quote(
     execs = executable_edges(routable, from_currency, to_currency)
     result = _quote_from_graph(build_graph(execs), from_currency, to_currency, amount,
                                extra=dex_routes(execs, from_currency, to_currency, amount)
-                               + most_received(execs, from_currency, to_currency, amount))
+                               + most_received(execs, from_currency, to_currency, amount)
+                               # searched on their own: one unconfirmed exchange with a good price took every place
+                               # and Coinbase, which serves the US, was never shown (USD to MXN, 2026-12-28)
+                               + most_received([e for e in execs if not _unconfirmed(e.via, from_currency, e.to_currency)],
+                                               from_currency, to_currency, amount, keep=4))
     routes = [r for r in result.routes if r.they_receive > 0]
     # Same amount in, same currency out: the cheapest route is the one that delivers the most. The
     # fee percentage alone cannot rank them, because some venues (CriptoYa) carry their fee inside the rate.
@@ -502,11 +519,12 @@ def build_raw_and_public_quote(
     # Every label is written again: the ones that came in were given by fee, before this sort.
     cheapest = routes[0] if routes else None
     fastest = min(routes, key=lambda r: r.total_time_minutes, default=None)
-    routes = _simpler_first(routes)
+    simpler = _simpler_first(routes)
+    routes = _usable_first(simpler)
     for i, route in enumerate(routes):
         route.rank = i + 1
         route.label = ("Cheapest" if route is cheapest else "Fastest" if route is fastest
-                       else "Fewer steps" if i == 0 else f"Option {i + 1}")
+                       else f"Option {i + 1}" if i else "Fewer steps" if route is simpler[0] else "Sender access confirmed")
     result.routes = routes
 
     amount_range = None

@@ -43,7 +43,7 @@ Every verification improves routing accuracy for everyone.
 
 {{COVERAGE}}
 
-Remittance services marked as estimates do not publish a rate API: their cost comes from their published fees times a reference exchange rate. Check the provider's own site before sending.
+Remittance services marked as estimates do not publish a rate API: their cost comes from their published fees times a daily reference exchange rate (European Central Bank and Banca d'Italia through Frankfurter; a few currencies from FloatRates and fawazahmed0). Wise and Yellow Card are estimates too. Check the provider's own site before sending.
 
 ## Pricing
 

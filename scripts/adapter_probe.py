@@ -6,7 +6,7 @@ Each source function is called on its own (ccxt exchanges one exchange at a
 time) with a timeout. Every edge it returns is grouped by provider name
 (``Edge.via``) and checked against a reference mid-market rate:
 
-* fiat->fiat edges are compared with open.er-api.com (one fetch per base);
+* fiat->fiat edges are compared with the base rate (coinnect.base_rates);
 * stablecoin<->fiat edges treat USDT/USDC/DAI as USD;
 * other crypto edges are only checked for a positive, finite rate.
 
@@ -77,17 +77,10 @@ def _sources():
 
 
 async def _ref_rates(bases: set[str]) -> dict[str, dict[str, float]]:
-    refs: dict[str, dict[str, float]] = {}
-    async with httpx.AsyncClient(timeout=20) as cl:
-        for b in sorted(bases):
-            try:
-                r = await cl.get(f"https://open.er-api.com/v6/latest/{b}")
-                j = r.json()
-                if j.get("result") == "success":
-                    refs[b] = j["rates"]
-            except Exception:
-                pass
-    return refs
+    from coinnect import base_rates
+
+    usd = await base_rates.usd_rates()
+    return {b: {c: base_rates.cross(usd, b, c) for c in usd} for b in bases if base_rates.cross(usd, "USD", b)}
 
 
 def _norm(cur: str) -> str:

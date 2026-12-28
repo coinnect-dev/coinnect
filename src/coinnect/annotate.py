@@ -5,7 +5,7 @@ The site shows, per route, one of four states:
   live      every step is an answer a provider's own endpoint gave in the last cycle
   estimate  a step uses a fee from the provider's published price list (checked by hand)
   survey    a step uses the World Bank remittance price survey
-  table     the rate is live, the fee comes from a hand-kept table (Wise today)
+  table     the rate is live, the fee comes from a hand-kept table (none today)
 
 and a class (crypto/P2P vs bank or app transfer) so the page can filter. ``vs_market_pct``
 compares what the receiver gets with the mid-market rate alone; it is left out where the
@@ -13,13 +13,15 @@ currency has parallel markets and there is no single market rate.
 """
 from __future__ import annotations
 
+from coinnect.freshness import ESTIMATE_VIAS
+
 # currencies with an official and a parallel rate: no single market rate to compare with
 PARALLEL_MARKET = frozenset({"ARS", "VES", "NGN", "LBP", "EGP", "ETB", "MMK", "ZWL", "SSP", "SDG"})
 STABLE_AS_USD = frozenset({"USDT", "USDC", "DAI", "USDP", "TUSD", "FDUSD", "PYUSD"})
 
 STATE_NOTES = {
     "live": "Quotes from the sources, answered in the last refresh cycle",
-    "estimate": "Fee from the provider's published price list, checked by hand; the rate is live",
+    "estimate": "Estimate, not live: published fee, checked by hand, on a daily reference rate",
     "survey": "World Bank price survey, not a live quote",
     "table": "The rate is live; the fee comes from a hand-kept table",
 }
@@ -47,16 +49,16 @@ def route_state(steps, kinds: dict[str, str]) -> tuple[str, str]:
     """(state, note) for a route; ``steps`` have .via and .instructions."""
     if any("World Bank" in (s.instructions or "") for s in steps):
         return "survey", STATE_NOTES["survey"]
-    if any(kinds.get(s.via) == "estimate" for s in steps):
+    if any(kinds.get(s.via) == "estimate" or s.via in ESTIMATE_VIAS for s in steps):
         return "estimate", STATE_NOTES["estimate"]
-    if any(s.via == "Wise" or kinds.get(s.via) == "fee_table" for s in steps):
+    if any(kinds.get(s.via) == "fee_table" for s in steps):
         return "table", STATE_NOTES["table"]
     return "live", STATE_NOTES["live"]
 
 
 def route_class(steps, kinds: dict[str, str]) -> str:
     """'transfer' for a bank or app (estimate-kind provider, Wise); otherwise 'crypto' (exchanges, P2P)."""
-    if any((kinds.get(s.via) == "estimate" and "P2P" not in s.via and " DEX (" not in s.via) or s.via == "Wise" or kinds.get(s.via) == "fee_table" for s in steps):
+    if any((kinds.get(s.via) == "estimate" and "P2P" not in s.via and " DEX (" not in s.via) or s.via in ESTIMATE_VIAS or kinds.get(s.via) == "fee_table" for s in steps):
         return "transfer"
     return "crypto"
 

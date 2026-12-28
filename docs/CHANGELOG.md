@@ -21,6 +21,10 @@ Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 ### Fixed
 - Venue fees read again at each venue's own page or API: Mexc (0 % was the maker fee), Kraken (0.20 % stablecoin and currency pairs, 0.80 % crypto), Bitso, Foxbit, Mercado Bitcoin, VALR, Buda. Expect a step in the recorded series at the deploy date.
 - Venues that do not serve the United States are no longer offered for USD (`routing/fiat_access.py`, with sources).
+- Access is checked on every step the sender takes, coin to coin included, and exchanges that only take residents of some countries (BtcTurk, Luno, Indodax, WazirX, Bithumb, Bitvavo, bitFlyer, Mercado Bitcoin, SatoshiTango, Independent Reserve) or refuse some (VALR, Coins.ph, Bitso, Uphold, Gate) are only offered where they serve. USD to MXN opened with Gate > BtcTurk > saldo.
+- A route with an exchange we could not confirm for the sender's country is first only when it delivers 1 % more than the best confirmed one; otherwise the confirmed one goes first ("Sender access confirmed"). "Cheapest" stays on the maximum.
+- Confirmed exchanges have their own places in the search: Coinbase was crowded out by Gate.
+- Gemini: USDT and USDC markets are read (0.01 % fee), and its coin fee is 1.20 %, not 0.35 %.
 - "Cheapest" is the route that delivers the most among all the data, not only among the lowest fees; one "Cheapest" and one "Fastest" per answer; no route passes twice through a currency.
 - A step's limits are measured against what reaches that step, in its own currency.
 - P2P prices asked for 100 USDT are used up to 1,000 USDT and say so.

@@ -13,7 +13,7 @@ def _edge(frm, to, via, rate):
 
 @pytest.fixture
 def client(monkeypatch):
-    edges = [_edge("MXN", "USD", "Wise", 0.05), _edge("USD", "MXN", "Wise", 19.0), _edge("USD", "MXN", "Bitso", 19.1)]
+    edges = [_edge("MXN", "USD", "Wise", 0.05), _edge("USD", "MXN", "Wise", 19.0), _edge("USD", "MXN", "Coinbase", 19.1)]
     monkeypatch.setattr(m, "get_cached_edges", lambda: edges)
     seo_pages._html_cache.clear()
     freshness.reset()
@@ -77,12 +77,12 @@ def test_provider_page_says_when_and_what_kind(client):
                      {"Ria"}, now=1798100000)
     assert "Last live price: <time datetime=\"2026-12-24T" in seo_pages.generate_exchange_page("gate-io")
     assert "Estimate, not a live quote" in seo_pages.generate_exchange_page("ria-money-transfer")
-    assert "a table we keep by hand" in seo_pages.generate_exchange_page("wise")
+    assert "Estimate, not a live quote" in seo_pages.generate_exchange_page("wise")
     assert "since the last restart" in seo_pages.generate_exchange_page("mexc")
 
 
 def _app_and_exchange(monkeypatch, exchange_rate):
-    edges = [_edge("USD", "MXN", "Wise", 19.0), _edge("USD", "MXN", "Remitly", 18.8), _edge("USD", "MXN", "Bitso", exchange_rate)]
+    edges = [_edge("USD", "MXN", "Wise", 19.0), _edge("USD", "MXN", "Remitly", 18.8), _edge("USD", "MXN", "Coinbase", exchange_rate)]
     monkeypatch.setattr(m, "get_cached_edges", lambda: edges)
     seo_pages._html_cache.clear()
     freshness.record(edges, {"Remitly"})
@@ -96,7 +96,7 @@ def test_cheapest_once_and_only_with_every_fee(client, monkeypatch, path):
     _app_and_exchange(monkeypatch, 19.5)                       # an exchange delivers the most, without bank fees
     page = client.get(path).text
     assert ">Cheapest<" not in page and "The cheapest route is" not in page
-    assert "the most arrives via Bitso, before some fees" in page
+    assert "the most arrives via Coinbase, before some fees" in page
 
 
 def test_country_pages_carry_no_cheapest_label(client, monkeypatch):
