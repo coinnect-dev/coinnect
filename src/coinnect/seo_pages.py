@@ -16,8 +16,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from coinnect.routing.engine import Edge, build_quote, executable_edges, QuoteResult
+from coinnect import freshness
+from coinnect.annotate import route_class
+from coinnect.routing.engine import FIAT_HUBS, Edge, build_quote, executable_edges, QuoteResult
 from coinnect.routing.roles import is_executable
+from coinnect.routing.venue_terms import route_terms
 
 logger = logging.getLogger(__name__)
 
@@ -293,12 +296,9 @@ def format_amount(amount: float) -> str:
 # ── Shared HTML fragments ─────────────────────────────────────────────────────
 
 COINNECT_LOGO_SVG = (
-    '<svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">'
-    '<circle cx="16" cy="16" r="14" stroke="#06b6d4" stroke-width="2"/>'
-    '<text x="16" y="21" font-size="13" text-anchor="middle" fill="#F7931A" '
-    'font-family="monospace" font-weight="bold">&#x20bf;</text>'
-    '<text x="16" y="13" font-size="10" text-anchor="middle" fill="#06b6d4" '
-    'font-family="monospace">$</text></svg>'
+    '<svg width="32" height="32" viewBox="0 0 44 44" fill="none" stroke="var(--brand,#00705d)" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'
+    '<circle cx="16" cy="22" r="11" stroke-width="2.6"/><circle cx="28" cy="22" r="11" stroke-width="2.6"/>'
+    '<path d="M8 22H36M32 18l4 4-4 4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 )
 
 
@@ -311,40 +311,42 @@ def _hreflang_tags(path: str) -> str:
 
 
 def _base_style() -> str:
+    """Same tokens as static/site.css ("Transit map of money", 28-dec-2026); light and dark follow the system."""
     return """
+    @import url("/static/fonts/fonts.css");
+    :root{--bg:#edf4f8;--panel:#fff;--panel-2:#dfeaf1;--line:#c9d8e2;--text:#0f2438;--dim:#4b6275;--water:#d2e5f0;--brand:#00705d;--brand-ink:#fff;--field:#637b8d;color-scheme:light}
+    @media(prefers-color-scheme:dark){:root{--bg:#0a1b2b;--panel:#142c41;--panel-2:#0f2437;--line:#27435a;--text:#edf5fa;--dim:#a6bccc;--water:#081624;--brand:#2fd3b0;--brand-ink:#04231d;--field:#7390a6;color-scheme:dark}}
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#1a1a1a;line-height:1.6}
-    .topnav{position:sticky;top:0;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);
-             border-bottom:1px solid #e2e8f0;display:flex;align-items:center;
-             justify-content:space-between;padding:.75rem 1.5rem;z-index:10}
-    .logo{display:flex;align-items:center;gap:.5rem;text-decoration:none;color:#1a1a1a;font-weight:700}
-    .cta{text-decoration:none;color:#fff;font-size:.85rem;padding:.45rem 1rem;
-         border-radius:8px;background:#06b6d4;font-weight:600}
-    .cta:hover{background:#0891b2}
+    body{font-family:"Schibsted Grotesk",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+    a{color:var(--brand);text-underline-offset:3px}
+    :focus-visible{outline:3px solid var(--brand);outline-offset:2px;border-radius:8px}
+    .topnav{position:sticky;top:0;background:var(--water);display:flex;align-items:center;
+             justify-content:space-between;padding:.5rem 1.5rem;z-index:10}
+    .logo{display:flex;align-items:center;gap:.5rem;min-height:44px;text-decoration:none;color:var(--text);font-weight:700}
+    .cta{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--brand-ink);font-size:.9rem;padding:0 1.2rem;
+         border-radius:22px;background:var(--brand);font-weight:600}
     .container{max-width:800px;margin:0 auto;padding:1.5rem}
-    h1{font-size:1.8rem;font-weight:800;margin-bottom:.5rem;color:#0f172a}
-    h2{font-size:1.3rem;font-weight:700;margin:2rem 0 .8rem;color:#0f172a}
-    h3{font-size:1.05rem;font-weight:600;margin:1.5rem 0 .5rem;color:#334155}
-    p{margin:.5rem 0;color:#475569}
-    .subtitle{font-size:1.05rem;color:#64748b;margin-bottom:1.5rem}
-    table{width:100%;border-collapse:collapse;font-size:.88rem;margin:.8rem 0 1.5rem}
-    th{background:#f1f5f9;padding:.6rem .8rem;text-align:left;color:#64748b;font-weight:600;
-       font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid #e2e8f0}
-    td{padding:.6rem .8rem;border-bottom:1px solid #f1f5f9;vertical-align:middle}
-    tr:hover td{background:#f8fafc}
-    .badge{display:inline-block;padding:.15rem .5rem;border-radius:10px;font-size:.72rem;font-weight:600;color:#fff}
-    .badge-green{background:#059669}
-    .badge-blue{background:#2563eb}
-    .badge-gray{background:#6b7280}
-    .card{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:1.5rem;margin-bottom:1.5rem}
-    .footer{text-align:center;padding:2rem 1rem;color:#94a3b8;font-size:.8rem;border-top:1px solid #e2e8f0;margin-top:2rem}
-    .footer a{color:#06b6d4;text-decoration:none}
-    .breadcrumb{font-size:.82rem;color:#94a3b8;margin-bottom:1rem}
-    .breadcrumb a{color:#06b6d4;text-decoration:none}
-    .corridor-link{display:inline-flex;align-items:center;min-height:44px;padding:.3rem .7rem;margin:.25rem;border:1px solid #e2e8f0;
-                   border-radius:8px;text-decoration:none;color:#334155;font-size:.85rem;background:#fff}
-    .corridor-link:hover{border-color:#06b6d4;color:#06b6d4;background:#f0fdfe}
-    @media(max-width:600px){h1{font-size:1.4rem}.container{padding:1rem}th,td{padding:.4rem .5rem}.card{padding:1rem}table{display:block;overflow-x:auto}}
+    h1{font-size:2rem;line-height:1.15;letter-spacing:-.02em;font-weight:700;margin-bottom:.5rem;text-wrap:balance}
+    h2{font-size:1.4rem;line-height:1.25;font-weight:700;margin:2.25rem 0 .8rem}
+    h3{font-size:1.1rem;font-weight:700;margin:1.5rem 0 .5rem}
+    p{margin:.5rem 0;color:var(--dim)}
+    .subtitle{font-size:1.05rem;color:var(--dim);margin-bottom:1.5rem}
+    table{width:100%;border-collapse:collapse;font-size:.9rem;margin:.8rem 0 1.5rem}
+    th{background:var(--panel-2);padding:.7rem .8rem;text-align:left;color:var(--dim);font-weight:600;font-size:.82rem}
+    th:first-child{border-radius:14px 0 0 14px}th:last-child{border-radius:0 14px 14px 0}
+    td{padding:.7rem .8rem;border-bottom:1px solid var(--line);vertical-align:middle}
+    .badge{display:inline-block;white-space:nowrap;padding:.2rem .6rem;border-radius:999px;font-size:.75rem;font-weight:600;color:#fff}
+    .badge-green{background:#00705d}
+    .badge-blue{background:#1f5fe0}
+    .badge-gray{background:#566c7e}
+    .card{background:var(--panel);border-radius:26px;padding:1.5rem;margin-bottom:1.5rem}
+    .card>h2:first-child,.card>h3:first-child{margin-top:0}
+    .footer{text-align:center;padding:2rem 1rem;color:var(--dim);font-size:.85rem;margin-top:2rem}
+    .breadcrumb{font-size:.85rem;color:var(--dim);margin-bottom:1rem}
+    .corridor-link{display:inline-flex;align-items:center;min-height:44px;padding:.3rem 1rem;margin:.25rem;
+                   border-radius:22px;text-decoration:none;color:var(--text);font-size:.9rem;font-weight:600;background:var(--panel-2)}
+    .corridor-link:hover{color:var(--brand)}
+    @media(max-width:600px){h1{font-size:1.6rem}.container{padding:1rem}th,td{padding:.5rem .6rem}.card{padding:1.1rem}table{display:block;overflow-x:auto}}
     """
 
 
@@ -389,21 +391,48 @@ def _amount_links_html(from_c: str, to_c: str, amount: float, default_amount: fl
 
 # ── Corridor page rendering ──────────────────────────────────────────────────
 
-def _route_rows_html(result: QuoteResult, to_currency: str) -> str:
+def _by_received(routes: list) -> list:
+    """Most money received first: the fee percentage cannot rank routes whose venues put the fee inside the price."""
+    return sorted(routes, key=lambda r: (-r.they_receive, r.total_cost_pct))
+
+
+def _ld(data: dict) -> str:
+    """JSON for a <script> block: a "<" in a name can never close the tag."""
+    return json.dumps(data).replace("<", "\\u003c")
+
+
+def _kinds() -> dict[str, str]:
+    return {p["name"]: p["kind"] for p in freshness.snapshot()["providers"]}
+
+
+def _fees_missing(route, kinds: dict[str, str]) -> bool:
+    """Exchange routes leave out bank and network fees, so their figure is not what finally arrives.
+    A source of unknown kind counts as missing: no claim without the data."""
+    kind = route_class(route.steps, kinds)
+    return bool(route_terms(route.steps, kind, lambda c: c in FIAT_HUBS)["fees_not_included"])
+
+
+def _route_rows_html(routes: list, to_currency: str, kinds: dict[str, str], may_badge: bool = True) -> str:
+    """Table rows in the order given. The engine's own labels are not shown: "Cheapest" goes to the first row only,
+    and only when its figure carries every fee."""
     rows = ""
-    for r in result.routes:
+    for i, r in enumerate(routes):
         via_parts = " &rarr; ".join(html.escape(s.via) for s in r.steps)
-        badge_cls = "badge-green" if r.rank == 1 else ("badge-blue" if r.rank == 2 else "badge-gray")
-        label = html.escape(r.label)
+        missing = _fees_missing(r, kinds)
+        if i == 0 and may_badge and not missing:
+            badge = '<span class="badge badge-green">Cheapest</span>'
+        else:
+            badge = f'<span class="badge badge-gray">Option {i + 1}</span>'
         h = r.total_time_minutes // 60
         m = r.total_time_minutes % 60
         time_str = f"{h}h {m}m" if h else f"{m}m"
+        note = '<br><small style="color:var(--dim)">before some fees</small>' if missing else ""
         rows += f"""<tr>
-  <td><span class="badge {badge_cls}">{label}</span></td>
-  <td>{via_parts}</td>
+  <td>{badge}</td>
+  <td>{via_parts}{note}</td>
   <td style="text-align:right;font-weight:600">{r.total_cost_pct:.2f}%</td>
   <td style="text-align:right">{r.they_receive:,.2f} {html.escape(to_currency)}</td>
-  <td style="text-align:right;color:#6b7280">{time_str}</td>
+  <td style="text-align:right;color:var(--dim)">{time_str}</td>
 </tr>"""
     return rows
 
@@ -437,8 +466,11 @@ def render_corridor_page(
 
     # Build routes table
     if has_routes:
-        rows_html = _route_rows_html(result, to_c)
-        best = result.routes[0]
+        kinds = _kinds()
+        ranked = _by_received(result.routes)
+        rows_html = _route_rows_html(ranked, to_c, kinds)
+        best = ranked[0]
+        fee_note = ", before some fees" if _fees_missing(best, kinds) else ""
         best_cost = f"{best.total_cost_pct:.2f}%"
         best_via = html.escape(" > ".join(s.via for s in best.steps))
         best_receive = f"{best.they_receive:,.2f}"
@@ -451,12 +483,12 @@ def render_corridor_page(
 </div>"""
         meta_desc = (
             f"Send {html.escape(from_c)} to {html.escape(to_c)} cheaply. "
-            f"Best rate today: {best_cost} fee via {best_via}. "
+            f"Most received today: via {best_via}{fee_note}. "
             f"{format_amount(amount)} {html.escape(from_c)} = {best_receive} {html.escape(to_c)}. "
             f"Compare {len(result.routes)} routes across crypto, Wise, and remittance providers."
         )
         og_desc = (
-            f"Cheapest: {best_cost} via {best_via}. "
+            f"Most received: via {best_via}{fee_note}. "
             f"Send {format_amount(amount)} {html.escape(from_c)}, receive {best_receive} {html.escape(to_c)}."
         )
     else:
@@ -471,6 +503,7 @@ def render_corridor_page(
         )
         og_desc = meta_desc
         best_cost = "N/A"
+        fee_note = ""
         best_receive = "N/A"
 
     # JSON-LD structured data
@@ -492,7 +525,7 @@ def render_corridor_page(
             "@type": "FinancialProduct",
             "name": f"{from_c} to {to_c} money transfer",
             "description": f"Compare routes to send {from_c} to {to_c}",
-            "feesAndCommissionsSpecification": f"Best rate: {best_cost} total fee",
+            "feesAndCommissionsSpecification": f"Best route: {best_cost} fee{fee_note}",
         }
 
     amount_links_html = _amount_links_html(from_c, to_c, amount, default_amount, countries)
@@ -514,7 +547,7 @@ def render_corridor_page(
     # How it works section
     howto_html = f"""<div class="card">
 <h2>How to send {html.escape(from_c)} to {html.escape(to_c)} cheaply</h2>
-<ol style="padding-left:1.5rem;color:#475569">
+<ol style="padding-left:1.5rem;color:var(--dim)">
 <li style="margin:.5rem 0"><strong>Compare routes above</strong> — Coinnect checks crypto exchanges, Wise, Western Union, and more every 5 minutes.</li>
 <li style="margin:.5rem 0"><strong>Pick the cheapest path</strong> — Some routes use crypto as a bridge (e.g. buy USDC, send, sell). Others are direct bank transfers.</li>
 <li style="margin:.5rem 0"><strong>Execute it yourself</strong> — Coinnect never touches your money. Follow the step-by-step instructions for your chosen route.</li>
@@ -522,11 +555,14 @@ def render_corridor_page(
 <p style="margin-top:.8rem">Coinnect is mission-driven, open-source, and takes no affiliate fees. <a href="/whitepaper">Read the whitepaper</a>.</p>
 </div>"""
 
+    now_answer = (f"Right now the most arrives via {best_via}, with a {best_cost} fee{fee_note}." if has_routes
+                  else "There are no live routes right now.")
+
     # FAQ section for SEO
     faq_html = f"""<div class="card">
 <h2>FAQ: {html.escape(from_c)} to {html.escape(to_c)}</h2>
 <h3>What is the cheapest way to send {html.escape(from_c)} to {html.escape(to_c)}?</h3>
-<p>It changes every few minutes. Right now the cheapest route has a {best_cost} fee. Coinnect compares all options automatically.</p>
+<p>It changes every few minutes. {now_answer} Coinnect compares all options automatically.</p>
 <h3>Does Coinnect transfer my money?</h3>
 <p>No. Coinnect is a comparison engine. It finds the cheapest route and gives you step-by-step instructions to execute it yourself on the actual platforms (Wise, Binance, Coinbase, etc.).</p>
 <h3>How often are rates updated?</h3>
@@ -545,7 +581,7 @@ def render_corridor_page(
                 "name": f"What is the cheapest way to send {from_c} to {to_c}?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": f"It changes every few minutes. Coinnect compares all options automatically across crypto exchanges, Wise, and traditional remittance providers. Currently the best route has a {best_cost} fee.",
+                    "text": f"It changes every few minutes. Coinnect compares all options automatically across crypto exchanges, Wise, and traditional remittance providers. {html.unescape(now_answer)}",
                 },
             },
             {
@@ -576,12 +612,12 @@ def render_corridor_page(
         best_via = ""
     if has_routes:
         answer_box = (
-            f'<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;'
+            f'<div style="background:var(--panel);border-radius:26px;'
             f'padding:16px 20px;margin-bottom:24px">\n'
-            f'  <p style="font-size:18px;font-weight:700;color:#166534;margin:0">\n'
-            f'    Right now: The cheapest route is {best_via} &mdash; {best_cost} fee.\n'
+            f'  <p style="font-size:18px;font-weight:700;color:var(--text);margin:0">\n'
+            f'    Right now the most arrives via {best_via}{fee_note}.\n'
             f'  </p>\n'
-            f'  <p style="font-size:14px;color:#4b5563;margin:8px 0 0">\n'
+            f'  <p style="font-size:14px;color:var(--dim);margin:8px 0 0">\n'
             f'    Send {format_amount(amount)} {html.escape(from_c)}, recipient gets {best_receive} '
             f'{html.escape(to_c)}. Updated {now_str}.\n'
             f'  </p>\n'
@@ -631,9 +667,9 @@ def render_corridor_page(
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Send Money to {to_country} from {from_country} — Find the Best Rate">
   <meta name="twitter:description" content="{html.escape(og_desc)}">
-  <script type="application/ld+json">{json.dumps(json_ld)}</script>
-  <script type="application/ld+json">{json.dumps(faq_ld)}</script>
-  <script type="application/ld+json">{json.dumps(breadcrumb_ld)}</script>
+  <script type="application/ld+json">{_ld(json_ld)}</script>
+  <script type="application/ld+json">{_ld(faq_ld)}</script>
+  <script type="application/ld+json">{_ld(breadcrumb_ld)}</script>
   <style>{_base_style()}</style>
   {UMAMI_TAG}
 </head>
@@ -644,7 +680,7 @@ def render_corridor_page(
     <a href="/">Home</a> &rsaquo; <a href="/send/{from_c.lower()}-to-{to_c.lower()}">Send {html.escape(from_c)} to {html.escape(to_c)}</a>
   </nav>
   <h1>Send Money to {to_country} from {from_country} — Find the Best {html.escape(from_c)} to {html.escape(to_c)} Rate</h1>
-  <time datetime="{now_iso}" style="font-size:12px;color:#9ca3af">Last updated: {now_str} &middot; Refreshes every 5 minutes</time>
+  <time datetime="{now_iso}" style="font-size:12px;color:var(--dim)">Last updated: {now_str} &middot; Refreshes every 5 minutes</time>
   <p class="subtitle">Compare the cheapest ways to send money from {from_country} to {to_country}. {html.escape(from_c)} to {html.escape(to_c)} rates updated every 5 minutes across 15+ providers.</p>
 
   {answer_box}
@@ -657,7 +693,7 @@ def render_corridor_page(
        style="display:inline-block;padding:.7rem 2rem;font-size:1.05rem;border-radius:10px">
       Try it yourself &mdash; search {html.escape(from_c)} &rarr; {html.escape(to_c)}
     </a>
-    <p style="font-size:.82rem;color:#94a3b8;margin-top:.5rem">Enter any amount. Live results. No sign-up.</p>
+    <p style="font-size:.82rem;color:var(--dim);margin-top:.5rem">Enter any amount. Live results. No sign-up.</p>
   </div>
 
   {methodology_html}
@@ -694,6 +730,7 @@ def render_country_page(
     edges = _filter_real_edges(edges)
 
     # Build quotes for all corridors
+    kinds = _kinds()
     sections_html = ""
 
     # Inbound (sending TO this country)
@@ -704,16 +741,16 @@ def render_country_page(
             result = build_quote(executable_edges(edges, from_c, to_c), from_c, to_c, amount)
             slug = f"{from_c.lower()}-to-{to_c.lower()}"
             sections_html += f'<div class="card">\n'
-            sections_html += f'<h3><a href="/send/{slug}" style="color:#0f172a;text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:#64748b;font-size:.85rem">({format_amount(amount)} {html.escape(from_c)})</span></h3>\n'
+            sections_html += f'<h3><a href="/send/{slug}" style="color:var(--text);text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:var(--dim);font-size:.85rem">({format_amount(amount)} {html.escape(from_c)})</span></h3>\n'
             if result.routes:
-                top3 = result.routes[:3]
+                top3 = _by_received(result.routes)[:3]
                 sections_html += '<table><thead><tr><th>Route</th><th>Path</th><th>Fee</th><th>Receives</th><th>Time</th></tr></thead><tbody>'
-                sections_html += _route_rows_html_limited(top3, to_c)
+                sections_html += _route_rows_html(top3, to_c, kinds, may_badge=False)
                 sections_html += '</tbody></table>'
                 if len(result.routes) > 3:
                     sections_html += f'<p style="font-size:.85rem"><a href="/send/{slug}">See all {len(result.routes)} routes &rarr;</a></p>\n'
             else:
-                sections_html += '<p style="color:#94a3b8">No live routes. Check back in a few minutes.</p>\n'
+                sections_html += '<p style="color:var(--dim)">No live routes. Check back in a few minutes.</p>\n'
             sections_html += '</div>\n'
 
     # Outbound (sending FROM this country)
@@ -724,16 +761,16 @@ def render_country_page(
             result = build_quote(executable_edges(edges, from_c, to_c), from_c, to_c, amount)
             slug = f"{from_c.lower()}-to-{to_c.lower()}"
             sections_html += f'<div class="card">\n'
-            sections_html += f'<h3><a href="/send/{slug}" style="color:#0f172a;text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:#64748b;font-size:.85rem">({format_amount(amount)} {html.escape(from_c)})</span></h3>\n'
+            sections_html += f'<h3><a href="/send/{slug}" style="color:var(--text);text-decoration:none">{html.escape(from_c)} &rarr; {html.escape(to_c)}</a> <span style="font-weight:400;color:var(--dim);font-size:.85rem">({format_amount(amount)} {html.escape(from_c)})</span></h3>\n'
             if result.routes:
-                top3 = result.routes[:3]
+                top3 = _by_received(result.routes)[:3]
                 sections_html += '<table><thead><tr><th>Route</th><th>Path</th><th>Fee</th><th>Receives</th><th>Time</th></tr></thead><tbody>'
-                sections_html += _route_rows_html_limited(top3, to_c)
+                sections_html += _route_rows_html(top3, to_c, kinds, may_badge=False)
                 sections_html += '</tbody></table>'
                 if len(result.routes) > 3:
                     sections_html += f'<p style="font-size:.85rem"><a href="/send/{slug}">See all {len(result.routes)} routes &rarr;</a></p>\n'
             else:
-                sections_html += '<p style="color:#94a3b8">No live routes. Check back in a few minutes.</p>\n'
+                sections_html += '<p style="color:var(--dim)">No live routes. Check back in a few minutes.</p>\n'
             sections_html += '</div>\n'
 
     # Related countries
@@ -797,7 +834,7 @@ def render_country_page(
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Money Transfer Rates — {country_name} | Coinnect">
   <meta name="twitter:description" content="{html.escape(meta_desc)}">
-  <script type="application/ld+json">{json.dumps(json_ld)}</script>
+  <script type="application/ld+json">{_ld(json_ld)}</script>
   <style>{_base_style()}</style>
   {UMAMI_TAG}
 </head>
@@ -808,7 +845,7 @@ def render_country_page(
     <a href="/">Home</a> &rsaquo; <a href="/rates/{country_slug}">Rates: {country_name}</a>
   </nav>
   <h1>Money Transfer Rates: {country_name}</h1>
-  <time datetime="{now_iso}" style="font-size:12px;color:#9ca3af">Last updated: {now_str} &middot; Refreshes every 5 minutes</time>
+  <time datetime="{now_iso}" style="font-size:12px;color:var(--dim)">Last updated: {now_str} &middot; Refreshes every 5 minutes</time>
   <p class="subtitle">Live rates for all corridors involving {currency} ({country_name}) — updated every 5 minutes.</p>
 
   {sections_html}
@@ -823,26 +860,6 @@ def render_country_page(
 {_footer_html()}
 </body>
 </html>"""
-
-
-def _route_rows_html_limited(routes: list, to_currency: str) -> str:
-    rows = ""
-    for r in routes:
-        via_parts = " &rarr; ".join(html.escape(s.via) for s in r.steps)
-        badge_cls = "badge-green" if r.rank == 1 else ("badge-blue" if r.rank == 2 else "badge-gray")
-        label = html.escape(r.label)
-        h = r.total_time_minutes // 60
-        m = r.total_time_minutes % 60
-        time_str = f"{h}h {m}m" if h else f"{m}m"
-        rows += f"""<tr>
-  <td><span class="badge {badge_cls}">{label}</span></td>
-  <td>{via_parts}</td>
-  <td style="text-align:right;font-weight:600">{r.total_cost_pct:.2f}%</td>
-  <td style="text-align:right">{r.they_receive:,.2f} {html.escape(to_currency)}</td>
-  <td style="text-align:right;color:#6b7280">{time_str}</td>
-</tr>"""
-    return rows
-
 
 
 # ── Niche pages (generated, rule 13: nothing hand-built) ──────────────────────
@@ -954,7 +971,7 @@ def render_niche_page(slug: str, edges: list[Edge]) -> str | None:
   <meta property="og:description" content="{html.escape(answer[:300])}">
   <meta property="og:url" content="{canonical}">
   <meta property="og:site_name" content="Coinnect">
-  <script type="application/ld+json">{json.dumps(json_ld)}</script>
+  <script type="application/ld+json">{_ld(json_ld)}</script>
   <style>{_base_style()}</style>
   {UMAMI_TAG}
 </head>
@@ -962,7 +979,7 @@ def render_niche_page(slug: str, edges: list[Edge]) -> str | None:
 {_nav_html()}
 <main class="container">
   <h1>{html.escape(title)}</h1>
-  <time datetime="{now.isoformat()}" style="font-size:12px;color:#9ca3af">Last updated: {now.strftime("%Y-%m-%d %H:%M UTC")}</time>
+  <time datetime="{now.isoformat()}" style="font-size:12px;color:var(--dim)">Last updated: {now.strftime("%Y-%m-%d %H:%M UTC")}</time>
   <p class="subtitle">{html.escape(answer)}</p>
   {extra}
 </main>
@@ -1136,14 +1153,14 @@ def generate_exchange_page(slug: str) -> str | None:
     regulated_html = ""
     if regulated:
         items = "".join(f"<li>{html.escape(r)}</li>" for r in regulated)
-        regulated_html = f'<div class="card"><h3>Regulation &amp; Licenses</h3><ul style="padding-left:1.5rem;color:#475569;font-size:.88rem">{items}</ul></div>'
+        regulated_html = f'<div class="card"><h3>Regulation &amp; Licenses</h3><ul style="padding-left:1.5rem;color:var(--dim);font-size:.88rem">{items}</ul></div>'
 
     # Key facts
     facts = exchange.get("interesting_facts", [])
     facts_html = ""
     if facts:
         items = "".join(f"<li style=\"margin:.4rem 0\">{html.escape(f)}</li>" for f in facts)
-        facts_html = f'<div class="card"><h3>Key Facts</h3><ul style="padding-left:1.5rem;color:#475569;font-size:.88rem">{items}</ul></div>'
+        facts_html = f'<div class="card"><h3>Key Facts</h3><ul style="padding-left:1.5rem;color:var(--dim);font-size:.88rem">{items}</ul></div>'
 
     # App store links
     app_stores = exchange.get("app_stores", {})
@@ -1151,16 +1168,16 @@ def generate_exchange_page(slug: str) -> str | None:
     if app_stores:
         links = []
         if app_stores.get("ios"):
-            links.append(f'<a href="{html.escape(app_stores["ios"])}" target="_blank" rel="noopener" style="color:#06b6d4">iOS App Store</a>')
+            links.append(f'<a href="{html.escape(app_stores["ios"])}" target="_blank" rel="noopener" style="color:var(--brand)">iOS App Store</a>')
         if app_stores.get("android"):
-            links.append(f'<a href="{html.escape(app_stores["android"])}" target="_blank" rel="noopener" style="color:#06b6d4">Google Play</a>')
+            links.append(f'<a href="{html.escape(app_stores["android"])}" target="_blank" rel="noopener" style="color:var(--brand)">Google Play</a>')
         if links:
-            app_links_html = f'<p style="font-size:.88rem;color:#475569">Download: {" &middot; ".join(links)}</p>'
+            app_links_html = f'<p style="font-size:.88rem;color:var(--dim)">Download: {" &middot; ".join(links)}</p>'
 
     # API docs link
     api_docs_html = ""
     if api_docs:
-        api_docs_html = f'<p style="font-size:.88rem"><span style="color:#64748b">API docs:</span> <a href="{api_docs}" target="_blank" rel="noopener" style="color:#06b6d4">{api_docs}</a></p>'
+        api_docs_html = f'<p style="font-size:.88rem"><span style="color:var(--dim)">API docs:</span> <a href="{api_docs}" target="_blank" rel="noopener" style="color:var(--brand)">{api_docs}</a></p>'
 
     path = f"/exchange/{slug}"
     canonical = f"{BASE_URL}{path}"
@@ -1211,8 +1228,8 @@ def generate_exchange_page(slug: str) -> str | None:
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{name} — Coinnect Exchange Profile">
   <meta name="twitter:description" content="{html.escape(meta_desc)}">
-  <script type="application/ld+json">{json.dumps(json_ld)}</script>
-  <script type="application/ld+json">{json.dumps(breadcrumb_ld)}</script>
+  <script type="application/ld+json">{_ld(json_ld)}</script>
+  <script type="application/ld+json">{_ld(breadcrumb_ld)}</script>
   <style>{_base_style()}</style>
   {UMAMI_TAG}
 </head>
@@ -1226,7 +1243,7 @@ def generate_exchange_page(slug: str) -> str | None:
   <h1>{name}</h1>
   <p class="subtitle">Founded {founded} &middot; {hq_str}</p>
   <p><span class="badge {badge_cls}">{html.escape(badge_label)}</span>
-     <span style="font-size:.78rem;color:#94a3b8;margin-left:.5rem">{data_source}</span></p>
+     <span style="font-size:.78rem;color:var(--dim);margin-left:.5rem">{data_source}</span></p>
 
   <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem">
     <div>
@@ -1243,7 +1260,7 @@ def generate_exchange_page(slug: str) -> str | None:
       <h3 style="margin-top:0">Fee model</h3>
       <p>{fee_model or '&mdash;'}</p>
       <h3>Website</h3>
-      <p><a href="{website}" target="_blank" rel="noopener" style="color:#06b6d4">{website or '&mdash;'}</a></p>
+      <p><a href="{website}" target="_blank" rel="noopener" style="color:var(--brand)">{website or '&mdash;'}</a></p>
       {api_docs_html}
       {app_links_html}
     </div>
@@ -1258,7 +1275,7 @@ def generate_exchange_page(slug: str) -> str | None:
     <p><a href="/" class="cta" style="display:inline-block;padding:.6rem 1.5rem;font-size:1rem">Compare rates now</a></p>
   </div>
 
-  <div style="font-size:.78rem;color:#94a3b8;margin-top:1.5rem;padding-top:1rem;border-top:1px solid #e2e8f0">
+  <div style="font-size:.78rem;color:var(--dim);margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--line)">
     <p>This profile contains publicly available, factual information only. Coinnect is not affiliated with,
     endorsed by, or sponsored by {name}. Data sourced from official websites, press releases, and regulatory filings.</p>
   </div>
@@ -1296,11 +1313,11 @@ def generate_exchanges_directory() -> str:
         cards_html += f"""<a href="/exchange/{slug}" class="corridor-link"
    style="display:block;padding:.8rem 1rem;margin:.4rem 0;border-radius:10px;text-decoration:none">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.25rem">
-    <span style="font-weight:600;color:#0f172a;font-size:.92rem">{name}</span>
+    <span style="font-weight:600;color:var(--text);font-size:.92rem">{name}</span>
     <span class="badge {badge_cls}" style="font-size:.68rem">{html.escape(badge_label)}</span>
   </div>
-  <p style="font-size:.78rem;color:#64748b;margin:0">{hq_str} &middot; Founded {founded}</p>
-  <p style="font-size:.75rem;color:#94a3b8;margin:.2rem 0 0">{currencies} currencies &middot; {countries} countries</p>
+  <p style="font-size:.78rem;color:var(--dim);margin:0">{hq_str} &middot; Founded {founded}</p>
+  <p style="font-size:.75rem;color:var(--dim);margin:.2rem 0 0">{currencies} currencies &middot; {countries} countries</p>
 </a>"""
 
     path = "/exchanges"
@@ -1348,8 +1365,8 @@ def generate_exchanges_directory() -> str:
   <meta property="og:url" content="{canonical}">
   <meta property="og:site_name" content="Coinnect">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{json.dumps(json_ld)}</script>
-  <script type="application/ld+json">{json.dumps(breadcrumb_ld)}</script>
+  <script type="application/ld+json">{_ld(json_ld)}</script>
+  <script type="application/ld+json">{_ld(breadcrumb_ld)}</script>
   <style>{_base_style()}</style>
   {UMAMI_TAG}
 </head>
@@ -1367,7 +1384,7 @@ def generate_exchanges_directory() -> str:
     {cards_html}
   </div>
 
-  <div style="font-size:.78rem;color:#94a3b8;margin-top:2rem">
+  <div style="font-size:.78rem;color:var(--dim);margin-top:2rem">
     <p>All information is sourced from official websites, press releases, and regulatory filings.
     Coinnect is not affiliated with any listed provider.</p>
   </div>
@@ -1414,10 +1431,10 @@ def resolve_country_corridor(from_country: str, to_country: str) -> tuple[str, s
 # ── Forms: /report and /alerts ────────────────────────────────────────────────
 
 _FORM_STYLE = """
-    label{display:block;margin:1rem 0 .3rem;font-weight:600;color:#334155}
-    input{width:100%;min-height:44px;padding:.5rem .75rem;border:1px solid #94a3b8;border-radius:8px;font-size:1rem;background:#fff;color:#0f172a}
-    input:focus-visible,button:focus-visible{outline:2px solid #0e7490;outline-offset:2px}
-    button{margin-top:1.25rem;min-height:44px;padding:0 1.5rem;border:0;border-radius:8px;background:#0e7490;color:#fff;font-size:1rem;font-weight:600;cursor:pointer}
+    label{display:block;margin:1rem 0 .3rem;font-weight:600}
+    input{width:100%;min-height:44px;padding:.5rem .75rem;border:1px solid var(--field);border-radius:22px;font-size:1rem;background:var(--panel);color:var(--text)}
+    input:focus-visible,button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+    button{margin-top:1.25rem;min-height:44px;padding:0 1.5rem;border:0;border-radius:22px;background:var(--brand);color:var(--brand-ink);font-size:1rem;font-weight:600;cursor:pointer}
     button:disabled{opacity:.6}
 """
 

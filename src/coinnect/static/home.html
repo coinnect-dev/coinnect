@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Coinnect — The free open map for global money</title>
-  <meta name="description" content="Find the best rate to move money anywhere. Free API for humans and AI agents. Mission-driven, no affiliate fees.">
+  <meta name="description" content="Compare what arrives before you send money abroad. Free, no affiliate fees.">
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
@@ -12,8 +12,8 @@
 
   <!-- PWA -->
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0d1311" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#d2e5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1b2b" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Coinnect">
@@ -61,9 +61,9 @@
   {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Coinnect?","acceptedAnswer":{"@type":"Answer","text":"Coinnect is a free, open-source money routing engine that finds the cheapest path between any two currencies — fiat, crypto, or P2P. It compares 30+ providers in real time without charging fees or holding funds."}},{"@type":"Question","name":"How does Coinnect make money?","acceptedAnswer":{"@type":"Answer","text":"Coinnect is free for everyone and charges nothing today. It takes no commission and no affiliate fees from any provider, so no route is ranked higher for paying us."}},{"@type":"Question","name":"Is Coinnect safe to use?","acceptedAnswer":{"@type":"Answer","text":"Coinnect never holds funds, never processes payments, and never collects identity information. It only shows you the routes — each provider handles its own transfers and KYC."}}]}
   </script>
 
-<meta name="koa-design" content="2026.12.08">
+<meta name="koa-design" content="2026.12.15">
 <link rel="stylesheet" href="/static/fonts/fonts.css">
-<link rel="stylesheet" href="/static/site.css?v=20261209">
+<link rel="stylesheet" href="/static/site.css?v=20261228">
 <script>try{var th=localStorage.getItem("koa-theme");if(th!=="light"&&th!=="dark")th=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",th);}catch(e){}</script>
 <script defer src="https://stats.ndns.club/script.js" data-website-id="4c7cc1e2-5850-428f-b8dd-9f2af0b5dba2"></script>
 </head>
@@ -75,13 +75,15 @@
 </div></header>
 
 <main id="top">
-<div class="wrap">
+<section class="stage" id="compare" aria-label="Coinnect">
+  <svg class="mapsvg" id="map" aria-hidden="true" focusable="false"></svg>
+  <div class="wrap stage-in">
+  <div class="side">
   <div class="hero">
     <h1 data-ih="h1">See <em>how much arrives</em> before you send money abroad</h1>
     <p class="sub" data-i="sub">Coinnect compares money transfer apps, banks and, on their own tab, crypto routes. Free, no commissions from anyone, and every number says where it comes from.</p>
   </div>
-  <div class="layout" id="compare">
-    <aside class="aside" aria-label="Corridor">
+    <div class="aside">
       <h2 class="sr" data-i="corridor">Corridor</h2>
       <form id="qform" class="composer" autocomplete="off">
         <div class="cx-row send">
@@ -95,16 +97,25 @@
           <p class="cx-best" id="cxbest"></p>
         </div>
       </form>
-      <div class="search" role="search">
-        <label class="sr" for="q" data-i="find">Find a corridor</label>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="q" type="search" data-iph="find_ph" placeholder="Country or currency: mexico, nigeria, brl" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug"><kbd aria-hidden="true">Ctrl K</kbd>
-        <ul class="suggest" id="sug" role="listbox" hidden></ul>
-      </div>
       <div class="chips quick" id="chips"></div>
-    </aside>
-    <div id="results" aria-live="polite"><ul class="skel" aria-hidden="true"><li></li><li></li><li></li></ul></div>
+    </div>
   </div>
+  <div class="mapzone">
+    <div class="map-h"><h2 id="map-h" data-i="map_h">Your money’s GPS</h2><p id="map-sub"></p></div>
+    <div id="tabbox"></div>
+    <div class="fit" id="fit" tabindex="0" role="group"><p class="map-note" id="map-note" hidden></p></div>
+    <div class="trip" id="trip" aria-live="polite"></div>
+  </div>
+  </div>
+</section>
+<div class="wrap below">
+  <div class="search" role="search">
+    <label class="sr" for="q" data-i="find">Find a corridor</label>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" data-iph="find_ph" placeholder="Country or currency: mexico, nigeria, brl" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug"><kbd aria-hidden="true">Ctrl K</kbd>
+    <ul class="suggest" id="sug" role="listbox" hidden></ul>
+  </div>
+  <div id="results"><ul class="skel" aria-hidden="true"><li></li><li></li><li></li></ul></div>
 </div>
 
 <section class="block" id="method"><div class="wrap">
@@ -148,8 +159,10 @@ curl "https://coinnect.bot/v1/quote?from=USD&amp;to=MXN&amp;amount=500"</pre>
   <a href="#compare" aria-current="true" data-i="nav_compare">Compare</a><a href="#sources" data-i="nav_sources">Sources</a><a href="#method" data-i="nav_method">Method</a><a href="#api" data-i="nav_api">API</a>
 </nav>
 
-<script src="/static/site.js?v=20261224"></script>
+<script src="/static/site.js?v=20261228"></script>
 <script src="/static/sources.js?v=20261203"></script>
-<script src="/static/home.js?v=20261209"></script>
+<script src="/static/map-data.js?v=20261228"></script>
+<script src="/static/map.js?v=20261228"></script>
+<script src="/static/home.js?v=20261228"></script>
 </body>
 </html>

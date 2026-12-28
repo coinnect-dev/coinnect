@@ -79,3 +79,44 @@ def test_provider_page_says_when_and_what_kind(client):
     assert "Estimate, not a live quote" in seo_pages.generate_exchange_page("ria-money-transfer")
     assert "a table we keep by hand" in seo_pages.generate_exchange_page("wise")
     assert "since the last restart" in seo_pages.generate_exchange_page("bybit")
+
+
+def _app_and_exchange(monkeypatch, exchange_rate):
+    edges = [_edge("USD", "MXN", "Wise", 19.0), _edge("USD", "MXN", "Remitly", 18.8), _edge("USD", "MXN", "Bitso", exchange_rate)]
+    monkeypatch.setattr(m, "get_cached_edges", lambda: edges)
+    seo_pages._html_cache.clear()
+    freshness.record(edges, {"Remitly"})
+
+
+@pytest.mark.parametrize("path", ["/send/usd-to-mxn", "/send/us/mx/usd/mxn/300"])
+def test_cheapest_once_and_only_with_every_fee(client, monkeypatch, path):
+    _app_and_exchange(monkeypatch, 18.5)                       # an app delivers the most: its price is complete
+    page = client.get(path).text
+    assert page.count(">Cheapest<") == 1 and page.count("before some fees") == 1
+    _app_and_exchange(monkeypatch, 19.5)                       # an exchange delivers the most, without bank fees
+    page = client.get(path).text
+    assert ">Cheapest<" not in page and "The cheapest route is" not in page
+    assert "the most arrives via Bitso, before some fees" in page
+
+
+def test_country_pages_carry_no_cheapest_label(client, monkeypatch):
+    _app_and_exchange(monkeypatch, 18.5)
+    page = client.get("/rates/mexico").text
+    assert ">Remitly<" in page and ">Cheapest<" not in page and ">Fastest<" not in page
+
+
+def test_structured_data_cannot_close_its_script_tag():
+    import json
+    out = seo_pages._ld({"name": "</script><b>"})
+    assert "<" not in out and json.loads(out) == {"name": "</script><b>"}
+
+
+@pytest.mark.parametrize("missing", [[], ["bank_deposit"], ["bank_withdrawal"], ["network_transfer"], ["trading_fee"]])
+def test_any_fee_the_engine_leaves_out_takes_the_label_away(client, monkeypatch, missing):
+    """The label follows route_terms()["fees_not_included"], whatever the fee, not the kind of route."""
+    monkeypatch.setattr(seo_pages, "route_terms", lambda *a: {"fees_not_included": missing, "time_not_included": []})
+    _app_and_exchange(monkeypatch, 18.5)
+    page = client.get("/send/usd-to-mxn").text
+    data = "".join(page.split('<script type="application/ld+json">')[1:])
+    assert page.count(">Cheapest<") == (0 if missing else 1)
+    assert ("before some fees" in page) == bool(missing) and ("before some fees" in data) == bool(missing)

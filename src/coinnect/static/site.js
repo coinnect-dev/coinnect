@@ -3,7 +3,7 @@
   var root = document.documentElement;
   var T = {
     en: {
-      meta_title: 'Coinnect: the free open map for global money', meta_desc: 'Find the best rate to move money anywhere. Free API for humans and AI agents. Mission-driven, no affiliate fees.',
+      meta_title: 'Coinnect: the free open map for global money', meta_desc: 'Compare what arrives before you send money abroad. Free, no affiliate fees.',
       nav_compare: 'Compare', nav_sources: 'Sources', nav_method: 'Method', nav_api: 'API',
       h1: 'See <em>how much arrives</em> before you send money abroad',
       sub: 'Coinnect compares money transfer apps, banks and, on their own tab, crypto routes. Free, no commissions from anyone, and every number says where it comes from.',
@@ -51,6 +51,7 @@
       cached_other: 'No search left for {amt} {from}: showing the answer for {camt} {from} from {time}.',
       retry: 'Try again',
       empty_title: 'No route found yet for {from} to {to}', empty_body: 'Coinnect does not cover this pair yet. These pairs have routes:',
+      map_h: 'Your money’s GPS', map_sub: '{n} known ways from {from} to {to}. Tap a line to choose it.', map_aria: 'Route map from {from} to {to}. Use the arrow keys to change route.', map_fast: 'Fastest', map_fewer: 'Fewer steps', hop_1: '1 step', hop_n: '{n} steps', map_fees: 'before some fees', miss: 'Not counted in this figure: {list}.', fee_dep: 'bank deposit fee', fee_wd: 'bank withdrawal fee', fee_net: 'network fee', fee_trade: 'trading fee', acc_note: 'Check that {venue} accepts customers in your country.', q_for: 'Indicative price: it was asked for {n} {cur}.', s_indic: 'Indicative', time_note: 'The minutes do not include your bank’s deposit or withdrawal, which can take days.', map_prev: 'Previous route', map_next: 'Next route', map_cloud: 'Digital money: no country', map_none: 'No route to draw from {from} to {to} yet.', map_off: '{code} is not on the map yet, so the route is drawn as a diagram.',
       bad_amount: 'Enter an amount above zero.',
       method_h: 'How we calculate',
       method_p1: '<strong>They receive</strong> is what you send, converted step by step, minus the trading fee and the spread (the gap between buy and sell price) at each step. <strong>Vs market</strong> compares it with the market rate alone.',
@@ -88,7 +89,7 @@
       loading_sources: 'Loading sources', src_err: 'The source list is not available right now. Try again in a minute.'
     },
     es: {
-      meta_title: 'Coinnect: el mapa abierto y gratuito del dinero global', meta_desc: 'Encuentra el mejor tipo de cambio para mover dinero a cualquier lugar. API gratis para personas y agentes de IA. Sin comisiones de afiliados.',
+      meta_title: 'Coinnect: el mapa abierto y gratuito del dinero global', meta_desc: 'Compara cuánto llega antes de mandar dinero a otro país. Gratis, sin comisiones de afiliados.',
       nav_compare: 'Comparar', nav_sources: 'Fuentes', nav_method: 'Método', nav_api: 'API',
       h1: 'Mira <em>cuánto llega</em> antes de mandar dinero a otro país',
       sub: 'Coinnect compara apps de envío de dinero, bancos y, en su propia pestaña, rutas cripto. Gratis, sin comisiones de nadie, y cada número dice de dónde sale.',
@@ -136,6 +137,7 @@
       cached_other: 'No quedan búsquedas para {amt} {from}: mostramos la respuesta para {camt} {from} de las {time}.',
       retry: 'Intentar de nuevo',
       empty_title: 'Aún no hay ruta de {from} a {to}', empty_body: 'Coinnect todavía no cubre este par. Estos pares sí tienen rutas:',
+      map_h: 'El GPS de tu dinero', map_sub: '{n} caminos conocidos de {from} a {to}. Toca una línea para elegirla.', map_aria: 'Mapa de rutas de {from} a {to}. Usa las flechas del teclado para cambiar de ruta.', map_fast: 'Más rápida', map_fewer: 'Menos pasos', hop_1: '1 paso', hop_n: '{n} pasos', map_fees: 'antes de algunas comisiones', miss: 'No se cuenta en esta cifra: {list}.', fee_dep: 'comisión por depósito bancario', fee_wd: 'comisión por retiro bancario', fee_net: 'comisión de red', fee_trade: 'comisión de compraventa', acc_note: 'Revisa que {venue} acepte clientes en tu país.', q_for: 'Precio indicativo: se consultó para {n} {cur}.', s_indic: 'Indicativo', time_note: 'Los minutos no incluyen el depósito ni el retiro en tu banco, que pueden tardar días.', map_prev: 'Ruta anterior', map_next: 'Ruta siguiente', map_cloud: 'Dinero digital: sin país', map_none: 'Aún no hay ruta que dibujar de {from} a {to}.', map_off: '{code} todavía no está en el mapa; la ruta va como diagrama.',
       bad_amount: 'Escribe un monto mayor que cero.',
       method_h: 'Cómo calculamos',
       method_p1: '<strong>Recibe</strong> es lo que envías, convertido paso a paso, menos la comisión de compra-venta y el diferencial (la distancia entre precio de compra y de venta) en cada paso. <strong>Frente al mercado</strong> lo compara con el tipo de cambio de mercado solo.',

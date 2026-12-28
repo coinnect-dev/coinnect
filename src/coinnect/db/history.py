@@ -99,7 +99,7 @@ def _signature(routes_list: list[dict]) -> tuple:
 
 
 def _write_snapshot(from_currency: str, to_currency: str, amount: float, routes: list) -> None:
-    best = routes[0]
+    best = max(routes, key=lambda r: r.they_receive)  # the first one can be a simpler route within 0.1 %
     via = "+".join(dict.fromkeys(s.via for s in best.steps))
     routes_list = [{
         "rank": r.rank,

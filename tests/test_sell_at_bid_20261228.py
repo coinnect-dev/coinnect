@@ -1,0 +1,57 @@
+"""Selling to a venue pays its bid, buying from it costs its ask: never the better of the two (2026-12-28)."""
+import asyncio
+import json
+
+import httpx
+import pytest
+
+from coinnect.exchanges import direct_api_adapter as da
+from coinnect.exchanges import new_sources as ns
+
+BID, ASK = 100.0, 103.0
+BOOK = {"bid": BID, "ask": ASK}
+
+
+def _p2p(request):
+    """Binance names the side after the taker: BUY lists what a buyer pays (the ask)."""
+    price = ASK if json.loads(request.content)["tradeType"] == "BUY" else BID
+    return {"data": [{"adv": {"price": str(price)}}] * 5}
+
+
+@pytest.mark.parametrize("fetch,cache,payload,base,quote", [
+    (da.get_satoshitango_edges, da._satoshitango_cache, {"data": {"ticker": {"USDT": BOOK}}}, "USDT", "ARS"),
+    (da.get_uphold_edges, da._uphold_cache, [{"pair": "USDMXN", "bid": str(BID), "ask": str(ASK)}], "USD", "MXN"),
+    (da.get_criptoya_edges, da._criptoya_cache, {"ripio": BOOK}, "USDT", "ARS"),
+    (da.get_coinbase_edges, da._coinbase_cache, BOOK, "BTC", "USD"),
+    (da.get_gemini_edges, da._gemini_cache, BOOK, "BTC", "USD"),
+    (da.get_bitflyer_edges, da._bitflyer_cache, {"best_bid": BID, "best_ask": ASK}, "BTC", "JPY"),
+    (da.get_independentreserve_edges, da._independentreserve_cache, {"CurrentHighestBidPrice": BID, "CurrentLowestOfferPrice": ASK}, "BTC", "AUD"),
+    (da.get_binance_p2p_edges, da._binance_p2p_cache, _p2p, "USDT", "MXN"),
+])
+def test_sell_at_bid_and_buy_at_ask(monkeypatch, fetch, cache, payload, base, quote):
+    real = httpx.AsyncClient
+    answer = payload if callable(payload) else lambda request: payload
+    monkeypatch.setattr(da.httpx, "AsyncClient", lambda **k: real(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=answer(r)))))
+    monkeypatch.setitem(cache, "edges", [])
+    monkeypatch.setitem(cache, "ts", 0.0)
+    _check(asyncio.run(fetch()), base, quote)
+
+
+@pytest.mark.parametrize("edges,base,quote", [
+    (lambda: ns.mercado_edges_from([{"pair": "USDT-BRL", "buy": BID, "sell": ASK}]), "USDT", "BRL"),
+    (lambda: ns.foxbit_edges_from({"data": [{"market_symbol": "usdtbrl", "best": {"bid": {"price": BID}, "ask": {"price": ASK}}}]}), "USDT", "BRL"),
+    (lambda: ns.coinsph_edges_from({"symbol": "USDTPHP", "bidPrice": BID, "askPrice": ASK}), "USDT", "PHP"),
+    (lambda: ns.bitso_extra_edges_from({"payload": [{"book": "usdt_mxn", "bid": BID, "ask": ASK}]}), "USDT", "MXN"),
+    (lambda: ns.okx_p2p_edges_from({"data": {"sell": [{"price": ASK}]}}, {"data": {"buy": [{"price": BID}]}}, "ARS"), "USDT", "ARS"),
+    (lambda: ns.criptoya_edges_from({n: {"totalBid": BID, "totalAsk": ASK} for n in ("ripio", "saldo")}, "MXN"), "USDT", "MXN"),
+    (lambda: da._criptoya_pair_edges("MXN", {"ripio": {"totalBid": BID, "totalAsk": ASK}}), "USDT", "MXN"),
+])
+def test_sources_with_a_parser_too(edges, base, quote):
+    _check(edges(), base, quote)
+
+
+def _check(edges, base, quote):
+    rate = {(e.from_currency, e.to_currency): e.exchange_rate for e in edges}
+    assert rate[(base, quote)] == BID
+    if (quote, base) in rate:
+        assert rate[(quote, base)] == pytest.approx(1 / ASK)      # there and back never earns

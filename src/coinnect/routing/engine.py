@@ -262,6 +262,24 @@ def _offer(via: str) -> str:
     return "criptoya:" + re.sub(r"\(.*?\)|criptoya", "", low).strip() if "criptoya" in low else via
 
 
+# A route has to deliver at least this much more to go before one with fewer steps: every extra
+# step is one more account, one more transfer and more time for the price to move.
+WORTH_A_STEP = 0.001
+
+
+def _simpler_first(routes: list[Route]) -> list[Route]:
+    """Most received first, except that a gain under 0.1 % never goes before a route with fewer steps."""
+    left, out = sorted(routes, key=lambda r: -r.they_receive), []
+    while left:
+        pick = left[0]
+        while simpler := next((r for r in left if len(r.steps) < len(pick.steps)
+                               and r.they_receive * (1 + WORTH_A_STEP) > pick.they_receive), None):
+            pick = simpler
+        left.remove(pick)
+        out.append(pick)
+    return out
+
+
 def _amount_valid(edges: list[Edge], amount: float, start: str) -> list[Edge]:
     """Edges leaving ``start`` that accept this amount, plus every other edge, order kept.
 
@@ -481,10 +499,13 @@ def build_raw_and_public_quote(
     seen: set[tuple] = set()
     routes = [r for r in routes if (k := tuple((_offer(s.via), s.to_currency) for s in r.steps)) not in seen and not seen.add(k)]
     # Every label is written again: the ones that came in were given by fee, before this sort.
+    cheapest = routes[0] if routes else None
     fastest = min(routes, key=lambda r: r.total_time_minutes, default=None)
+    routes = _simpler_first(routes)
     for i, route in enumerate(routes):
         route.rank = i + 1
-        route.label = "Cheapest" if i == 0 else "Fastest" if route is fastest else f"Option {i + 1}"
+        route.label = ("Cheapest" if route is cheapest else "Fastest" if route is fastest
+                       else "Fewer steps" if i == 0 else f"Option {i + 1}")
     result.routes = routes
 
     amount_range = None

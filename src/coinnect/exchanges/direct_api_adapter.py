@@ -597,8 +597,8 @@ async def get_criptoya_edges() -> list[Edge]:
         for exchange, info in data.items():
             if not isinstance(info, dict):
                 continue
-            ask = info.get("ask")
-            if not ask:
+            bid = info.get("bid")
+            if not bid:
                 continue
 
             edges.append(Edge(
@@ -608,7 +608,7 @@ async def get_criptoya_edges() -> list[Edge]:
                 fee_pct=0.5,
                 estimated_minutes=5,
                 instructions=f"Sell USDT for ARS on {exchange}",
-                exchange_rate=float(ask),
+                exchange_rate=float(bid),
             ))
 
         _criptoya_cache["edges"] = edges
@@ -1231,11 +1231,9 @@ async def get_satoshitango_edges() -> list[Edge]:
             info = ticker.get(asset)
             if not info:
                 continue
-            ask = info.get("ask")
-            if not ask:
-                continue
-            rate = float(ask)
-            if not rate:
+            # who sells to the venue is paid its bid; who buys from it pays its ask
+            bid, ask = float(info.get("bid") or 0), float(info.get("ask") or 0)
+            if bid <= 0 or ask <= 0:
                 continue
 
             edges.append(Edge(
@@ -1245,7 +1243,7 @@ async def get_satoshitango_edges() -> list[Edge]:
                 fee_pct=SATOSHITANGO_FEE,
                 estimated_minutes=10,
                 instructions=f"Sell {asset} for ARS on SatoshiTango",
-                exchange_rate=rate,
+                exchange_rate=bid,
             ))
             edges.append(Edge(
                 from_currency="ARS",
@@ -1254,7 +1252,7 @@ async def get_satoshitango_edges() -> list[Edge]:
                 fee_pct=SATOSHITANGO_FEE,
                 estimated_minutes=10,
                 instructions=f"Buy {asset} with ARS on SatoshiTango",
-                exchange_rate=1.0 / rate,
+                exchange_rate=1.0 / ask,
             ))
 
         _satoshitango_cache["edges"] = edges
@@ -1930,7 +1928,7 @@ async def get_uphold_edges() -> list[Edge]:
             if not ask or not bid:
                 continue
 
-            # base → quote at ask price
+            # base → quote: the person sells base, so it is paid at the bid
             edges.append(Edge(
                 from_currency=base,
                 to_currency=quote,
@@ -1938,9 +1936,9 @@ async def get_uphold_edges() -> list[Edge]:
                 fee_pct=UPHOLD_FEE,
                 estimated_minutes=30,
                 instructions=f"Convert {base} to {quote} on Uphold",
-                exchange_rate=ask,
+                exchange_rate=bid,
             ))
-            # quote → base at 1/bid
+            # quote → base: the person buys base, at the ask
             edges.append(Edge(
                 from_currency=quote,
                 to_currency=base,
@@ -1948,7 +1946,7 @@ async def get_uphold_edges() -> list[Edge]:
                 fee_pct=UPHOLD_FEE,
                 estimated_minutes=30,
                 instructions=f"Convert {quote} to {base} on Uphold",
-                exchange_rate=1.0 / bid,
+                exchange_rate=1.0 / ask,
             ))
 
         _uphold_cache["edges"] = edges

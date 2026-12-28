@@ -1,4 +1,4 @@
-"""Type tokens: Schibsted Grotesk + DM Mono, self-hosted (reads files only)."""
+"""Type tokens: Schibsted Grotesk only, self-hosted; monospace is left for code (reads files only)."""
 import re
 from pathlib import Path
 

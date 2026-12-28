@@ -1,31 +1,40 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy — Coinnect</title>
   <meta name="description" content="Privacy policy for Coinnect — open money routing engine. We don't collect personal data, hold funds, or run KYC.">
   <link rel="canonical" href="https://coinnect.bot/privacy">
-  <meta name="theme-color" content="#0F172A">
+  <meta name="theme-color" content="#d2e5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1b2b" media="(prefers-color-scheme: dark)">
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
   <link rel="stylesheet" href="/static/tailwind.css">
+  <link rel="stylesheet" href="/static/site.css?v=20261228">
+  <script>try{var th=localStorage.getItem("koa-theme");if(th!=="light"&&th!=="dark")th=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",th);}catch(e){}</script>
   <style>
-    body { background: #0F172A; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
-    .legal { max-width: 780px; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
-    .legal h1 { font-size: 2rem; font-weight: 700; margin-bottom: 0.25rem; color: #f1f5f9; }
-    .legal .updated { color: #94a3b8; font-size: 0.875rem; margin-bottom: 2.5rem; }
-    .legal h2 { font-size: 1.25rem; font-weight: 600; margin: 2rem 0 0.75rem; color: #e2e8f0; }
-    .legal h3 { font-size: 1rem; font-weight: 600; margin: 1.25rem 0 0.5rem; color: #cbd5e1; }
-    .legal p, .legal li { font-size: 0.95rem; line-height: 1.7; color: #94a3b8; }
-    .legal ul, .legal ol { padding-left: 1.5rem; margin-bottom: 1rem; }
-    .legal li { margin-bottom: 0.35rem; }
-    .legal a { color: #818cf8; text-decoration: underline; text-underline-offset: 2px; }
-    .legal a:hover { text-decoration: underline; }
-    .legal strong { color: #e2e8f0; }
-    .legal .highlight { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
-    .legal .nav-back { display: inline-block; margin-bottom: 2rem; color: #818cf8; font-size: 0.9rem; }
-    @media (max-width: 600px) { .legal h1 { font-size: 1.5rem; } }
-    @view-transition { navigation: auto; }
+    body { padding-bottom: 0; }
+    .legal { max-width: 780px; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
+    .legal h1 { font-size: 2.25rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .legal .updated { color: var(--dim); font-size: 0.875rem; margin-bottom: 2.5rem; }
+    .legal h2 { font-size: 1.375rem; font-weight: 700; margin: 2.5rem 0 0.75rem; }
+    .legal h3 { font-size: 1.0625rem; font-weight: 700; margin: 1.25rem 0 0.5rem; }
+    .legal p, .legal li { font-size: 1rem; line-height: 1.65; color: var(--dim); }
+    .legal ul, .legal ol { padding-inline-start: 1.5rem; margin-bottom: 1rem; }
+    .legal ul { list-style: disc; } .legal ol { list-style: decimal; }
+    .legal li { margin-bottom: 0.35rem; overflow-wrap: anywhere; }
+    .legal p { margin: 0 0 1rem; overflow-wrap: anywhere; }
+    .legal a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+    .legal strong { color: var(--text); }
+    .legal .highlight { background: var(--panel); border-radius: var(--r); padding: 1.25rem 1.5rem; margin: 1.25rem 0; } .legal .highlight p:last-child { margin: 0; }
+    .legal .nav-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 1rem; font-weight: 600; }
+    .legal .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 1.5rem 0; }
+    .legal .stat-row .stat { background: var(--panel); border-radius: var(--r-m); padding: 16px 20px; }
+    .legal .stat .num { font-size: 1.75rem; font-weight: 700; color: var(--text); }
+    .legal .stat .lbl { font-size: 0.8125rem; color: var(--dim); font-weight: 600; }
+    :root { --cn-bg: var(--water); --cn-fg: var(--text); --cn-muted: var(--dim); --cn-line: transparent; --cn-accent: var(--brand); --cn-note-bg: var(--panel); --cn-on-accent: var(--brand-ink); }
+    @media (max-width: 600px) { .legal h1 { font-size: 1.75rem; } }
   </style>
 <script defer src="https://stats.ndns.club/script.js" data-website-id="4c7cc1e2-5850-428f-b8dd-9f2af0b5dba2"></script></head>
 <body>

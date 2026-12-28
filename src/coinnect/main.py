@@ -1712,38 +1712,31 @@ async def whitepaper():
   <meta property="og:image" content="https://coinnect.bot/static/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">{WHITEPAPER_JSONLD}</script>
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
+  <link rel="stylesheet" href="/static/site.css?v=20261228">
+  <script>try{{var th=localStorage.getItem("koa-theme");if(th!=="light"&&th!=="dark")th=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",th);}}catch(e){{}}</script>
   <style>
-    *{{box-sizing:border-box;}}
-    body{{margin:0;font-family:Georgia,serif;line-height:1.75;color:#1a1a1a;background:#fff;}}
-
-    /* Shared header chrome (see /static/page-chrome.js) */
-    :root{{--cn-bg:#fff;--cn-fg:#1a1a1a;--cn-muted:#6b7280;--cn-line:#e2e8f0;--cn-accent:#0e7490;--cn-on-accent:#fff;--cn-note-bg:#f0fdfe;}}
-    .cn-logo svg{{width:28px;height:28px;}}
+    /* Colours, type and shapes come from static/site.css; the header from static/page-chrome.js */
+    body{{padding-bottom:0;line-height:1.7;}}
+    :root{{--cn-bg:var(--water);--cn-fg:var(--text);--cn-muted:var(--dim);--cn-line:transparent;--cn-accent:var(--brand);--cn-on-accent:var(--brand-ink);--cn-note-bg:var(--panel);}}
+    .content{{max-width:760px;margin:0 auto;padding:2.5rem 1.25rem 4rem;overflow-wrap:break-word;}}
+    .content h1{{font-size:2.25rem;line-height:1.15;margin:0 0 1rem;max-width:none;text-wrap:balance;}}
+    .content h2{{font-size:1.45rem;line-height:1.25;margin:3rem 0 .8rem;}}
+    .content h3{{font-size:1.1rem;margin:2rem 0 .5rem;}}
     h2[id],h3[id]{{scroll-margin-top:90px;}}
-
-    /* Content */
-    .content{{max-width:760px;margin:0 auto;padding:2.5rem 1.5rem 4rem;}}
-    h1,h2,h3{{font-family:system-ui,sans-serif;margin-top:2.5rem;}}
-    h1{{font-size:2rem;border-bottom:2px solid #06b6d4;padding-bottom:.6rem;margin-top:0;}}
-    h2{{font-size:1.35rem;margin-top:3rem;color:#0891b2;}}
-    h3{{font-size:1.05rem;color:#374151;}}
-    p{{margin:.9rem 0;}}
-    code{{background:#f1f5f9;padding:.15em .45em;border-radius:4px;font-size:.88em;}}
-    pre{{background:#f1f5f9;padding:1.1rem;border-radius:8px;overflow-x:auto;border:1px solid #e2e8f0;}}
-    pre code{{background:none;padding:0;font-size:.85em;}}
-    hr{{border:none;border-top:1px solid #e2e8f0;margin:2.5rem 0;}}
-    a{{color:#0e7490;}}
-    .content p a,.content li a,.content td a{{text-decoration:underline;text-underline-offset:2px;}}
-    li{{margin:.4rem 0;}}
-    blockquote{{margin:1.5rem 0;padding:.8rem 1.2rem;border-left:3px solid #06b6d4;background:#f0fdfe;color:#374151;font-style:italic;}}
-    table{{display:block;overflow-x:auto;border-collapse:collapse;max-width:100%;margin:1.5rem 0;font-family:system-ui;font-size:.88rem;}}
-    img{{max-width:100%;height:auto;}}
-    th{{background:#0e7490;color:#fff;text-align:left;padding:.55rem .8rem;}}
-    td{{padding:.55rem .8rem;border-bottom:1px solid #e2e8f0;}}
-    tr:nth-child(even) td{{background:#f8fafc;}}
-
-    /* Reading progress bar */
-    .progress{{position:fixed;top:0;left:0;height:2px;background:linear-gradient(90deg,#06b6d4,#3b82f6);width:0%;z-index:200;transition:width .1s;}}
+    .content p,.content li{{color:var(--dim);}} .content p{{margin:.9rem 0;}} .content li{{margin:.4rem 0;}} .content strong{{color:var(--text);}}
+    .content p a,.content li a,.content td a{{color:var(--brand);text-decoration:underline;text-underline-offset:3px;}}
+    .content code{{font-family:var(--code);background:var(--panel);padding:.15em .45em;border-radius:8px;font-size:.88em;overflow-wrap:anywhere;}}
+    .content pre{{background:var(--panel);padding:1.1rem 1.25rem;border-radius:var(--r);overflow-x:auto;}}
+    .content pre code{{background:none;padding:0;overflow-wrap:normal;}}
+    .content hr{{border:0;border-top:1px solid var(--line);margin:2.5rem 0;}}
+    .content blockquote{{margin:1.5rem 0;padding:1rem 1.4rem;border-radius:var(--r);background:var(--panel);}}
+    .content table{{display:block;overflow-x:auto;border-collapse:collapse;max-width:100%;margin:1.5rem 0;font-size:.9rem;}}
+    .content th{{background:var(--panel-2);text-align:left;padding:.6rem .8rem;}}
+    .content td{{padding:.6rem .8rem;border-bottom:1px solid var(--line);}}
+    .content img{{display:block;max-width:100%;height:auto;background:#fff;border-radius:var(--r);}}
+    .progress{{position:fixed;top:0;left:0;height:3px;background:var(--brand);width:0%;z-index:200;}}
+    @media(max-width:600px){{.content h1{{font-size:1.75rem;}}}}
   </style>
 </head>
 <body>
@@ -1751,7 +1744,7 @@ async def whitepaper():
 
   <header class="cn-bar">
     <a class="cn-logo" href="/" aria-label="Coinnect home">
-      <svg width="28" height="28" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="22" r="11" fill="none" stroke="#06b6d4" stroke-width="2.5"/><circle cx="28" cy="22" r="11" fill="none" stroke="#06b6d4" stroke-width="2.5"/><path d="M8 22 L36 22" stroke="#06b6d4" stroke-width="2" stroke-linecap="round"/><path d="M32 18 L36 22 L32 26" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="22" r="2" fill="#06b6d4"/></svg>
+      <svg width="28" height="28" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="22" r="11" fill="none" stroke="var(--brand)" stroke-width="2.5"/><circle cx="28" cy="22" r="11" fill="none" stroke="var(--brand)" stroke-width="2.5"/><path d="M8 22 L36 22" stroke="var(--brand)" stroke-width="2" stroke-linecap="round"/><path d="M32 18 L36 22 L32 26" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="22" r="2" fill="var(--brand)"/></svg>
       Coinnect
     </a>
     <nav class="cn-nav" aria-label="Site">

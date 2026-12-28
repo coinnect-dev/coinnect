@@ -74,7 +74,7 @@ def _format_routes(data: dict) -> str:
         recv_cur = r["they_receive_currency"]
 
         if rank == 1:
-            header = f"#{rank} \u2728 Cheapest \u2014 {cost:.2f}% via {label}"
+            header = f"#{rank} \u2728 {label} \u2014 {cost:.2f}%"
         else:
             header = f"#{rank} {label} \u2014 {cost:.2f}%"
 

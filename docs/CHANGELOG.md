@@ -10,12 +10,19 @@ Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 ### Added
 - `/v1/quote`, all additive: `fee_status`, `fee_note`, `quoted_for` and `access` on each step; `fees_not_included` and `time_not_included` on each route; `not_offered` on the answer. Bank deposit and withdrawal are in neither the cost nor the minutes of an exchange route.
 
+### Changed
+- New look, "Transit map of money": the home page opens on a route map. Every route of the quote is a line, the chosen one is shared by the calculator, the map and the list, and `?way=` keeps it in the link. Map outlines: Natural Earth 1:110m (public domain).
+- Routes keep the order of the API. "Most arrives" and "Fastest" are the real maximum and minimum of each tab, and "Fewer steps" marks a simpler first route; exchange routes say that some fees and the bank's own time are not included.
+- About page: no paid-access links, MCP server runs from source.
+
 ### Fixed
 - Venue fees read again at each venue's own page or API: Mexc (0 % was the maker fee), Kraken (0.20 % stablecoin and currency pairs, 0.80 % crypto), Bitso, Foxbit, Mercado Bitcoin, VALR, Buda. Expect a step in the recorded series at the deploy date.
 - Venues that do not serve the United States are no longer offered for USD (`routing/fiat_access.py`, with sources).
 - "Cheapest" is the route that delivers the most among all the data, not only among the lowest fees; one "Cheapest" and one "Fastest" per answer; no route passes twice through a currency.
 - A step's limits are measured against what reaches that step, in its own currency.
 - P2P prices asked for 100 USDT are used up to 1,000 USDT and say so.
+- A route that delivers under 0.1 % more no longer goes before one with fewer steps; the simpler one says "Fewer steps" (or "Fastest"), and "Cheapest" stays on the one that delivers the most.
+- SatoshiTango, Uphold and the CriptoYa ARS reference sold at the ask (what the venue charges a buyer) instead of the bid: ARS routes looked 1 to 3 % better than they are.
 - History snapshots now record the routes users are offered (`build_public_quote`), not the raw quote that could pick a reference provider such as Banxico at 0% as `best_via`. Series recorded before this change keep the old behaviour: expect a step in best cost / `best_via` at the deploy date (also in the Hugging Face dataset). Old rows are not rewritten.
 
 ---

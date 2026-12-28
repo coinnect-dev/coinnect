@@ -73,7 +73,7 @@ def test_cheapest_against_every_possible_route(a, b):
                 walk(e.to_currency, got, path + [e])
     walk(a, 500, [])
     shown = routes(edges, a, b, 500)
-    assert shown[0].label == "Cheapest" and shown[0].they_receive >= best * 0.9999
+    assert next(r for r in shown if r.label == "Cheapest").they_receive >= best * 0.9999
     if a == "USD":
         assert not {"mexc", "binance", "kucoin", "bybit"} & {venue_key(s.via) for r in shown for s in r.steps[: None if b == "BTC" else -1]}
 
