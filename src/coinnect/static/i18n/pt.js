@@ -56,7 +56,7 @@ I18N['pt']={
   corridor_title:'Sugerir um corredor',corridor_from:'De (ex. USD)',corridor_to:'Para (ex. BRL)',
   corridor_note:'Nota (opcional)',submit:'Enviar',cancel:'Cancelar',thanks:'Obrigado! Vamos analisar.',
   miguel_p1:'Isso começou como meu projeto durante o desemprego. Ainda é mantido por uma pessoa — eu, Miguel.',
-  miguel_p2:'Se isso foi útil para você e quiser me ajudar a conectar com uma fundação ou instituição que apoie infraestrutura financeira aberta, adoraria ouvir de você. <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · Tenha um bom dia (ou boa noite, onde quer que esteja). 🌍',
+  miguel_p2:'Se isso foi útil para você e quiser me ajudar a conectar com uma fundação ou instituição que apoie infraestrutura financeira aberta, adoraria ouvir de você. <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · Tenha um bom dia (ou boa noite, onde quer que esteja). 🌍',
   miguel_ps:'P.S. — Também adoraria me envolver em um projeto florestal. Adoro a natureza. Se você tem um terreno que gostaria de reflorestar, entre em contato — vamos pensar juntos em um plano para conseguir os recursos. 🌱',
   step_convert:'Converter {from} para {to} via {via}',step_you_give:'Você envia: {amount} {currency}',step_you_get:'Você recebe: ≈{amount} {currency}',step_fee:'Taxa: {fee}%',step_time:'Tempo: ≈{time}',
   ds_title:'30+ fontes de dados',ds_sub:'Cada busca verifica todas as fontes. Sem taxas de afiliado nem margens ocultas.',

@@ -56,7 +56,7 @@ I18N['ja']={
   corridor_title:'ルートを提案',corridor_from:'送金元（例：USD）',corridor_to:'送金先（例：JPY）',
   corridor_note:'メモ（任意）',submit:'送信',cancel:'キャンセル',thanks:'ありがとう！確認します。',
   miguel_p1:'これは失業中に始めたプロジェクトです。今でも一人で — 私、Miguelが — 管理しています。',
-  miguel_p2:'もしこれが役に立ち、オープンな金融インフラを支援する財団につないでいただけるなら、ぜひご連絡ください。 <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · どこにいても、良い一日（または夜）を。 🌍',
+  miguel_p2:'もしこれが役に立ち、オープンな金融インフラを支援する財団につないでいただけるなら、ぜひご連絡ください。 <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · どこにいても、良い一日（または夜）を。 🌍',
   miguel_ps:'P.S. — 森林プロジェクトにも関わりたいと思っています。自然が本当に大好きです。再植林したい土地があれば、ぜひ連絡してください。 🌱',
   step_convert:'{from}を{to}に変換（{via}経由）',step_you_give:'送金額: {amount} {currency}',step_you_get:'受取額: ≈{amount} {currency}',step_fee:'手数料: {fee}%',step_time:'所要時間: ≈{time}',
   ds_title:'30以上のデータソース',ds_sub:'すべての検索がすべてのソースを確認します。アフィリエイト手数料も隠れたマージンもありません。',

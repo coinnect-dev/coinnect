@@ -592,4 +592,4 @@ Eventually: machines consult it automatically, researchers cite it openly, and m
 
 ---
 
-*Version 0.9 (March 2026) · feedback: miguel@coinnect.bot*
+*Version 0.9 (March 2026) · feedback: hello@coinnect.bot*

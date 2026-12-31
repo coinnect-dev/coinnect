@@ -58,7 +58,7 @@ I18N['zh-CN']={
   corridor_title:'推荐汇款通道',corridor_from:'从（例如 USD）',corridor_to:'到（例如 PKR）',
   corridor_note:'备注（可选）',submit:'提交',cancel:'取消',thanks:'谢谢！我们会尽快处理。',
   miguel_p1:'这个项目始于我的待业期间。至今仍由一个人维护——我，Miguel。',
-  miguel_p2:'如果这个工具对你有用，而你恰好能帮我联系到支持开放金融基础设施的基金会或机构，我非常乐意听到你的消息。<a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · 祝你有美好的一天（或夜晚，无论你在哪里）。🌍',
+  miguel_p2:'如果这个工具对你有用，而你恰好能帮我联系到支持开放金融基础设施的基金会或机构，我非常乐意听到你的消息。<a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · 祝你有美好的一天（或夜晚，无论你在哪里）。🌍',
   miguel_ps:'P.S. — 我也很想参与一个造林项目。我由衷热爱大自然。如果你有一片想要重新种树的土地，请联系我——让我们一起想办法筹集资源。🌱',
   step_convert:'通过 {via} 将 {from} 兑换为 {to}',step_you_give:'你付出：{amount} {currency}',step_you_get:'你获得：≈{amount} {currency}',step_fee:'手续费：{fee}%',step_time:'耗时：≈{time}',
   ds_title:'30+ 个数据源',ds_sub:'每次搜索都会查询所有数据源。无返佣，无隐藏加价。',

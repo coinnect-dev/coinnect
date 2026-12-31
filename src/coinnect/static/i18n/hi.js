@@ -56,7 +56,7 @@ I18N['hi']={
   corridor_title:'कॉरिडोर सुझाएं',corridor_from:'से (जैसे USD)',corridor_to:'तक (जैसे INR)',
   corridor_note:'नोट (वैकल्पिक)',submit:'सबमिट करें',cancel:'रद्द करें',thanks:'धन्यवाद! हम देखेंगे।',
   miguel_p1:'यह मेरे बेरोज़गारी के दौरान शुरू हुआ एक प्रोजेक्ट था। अभी भी एक ही इंसान — मैं, Miguel — इसे चला रहा हूँ।',
-  miguel_p2:'अगर यह आपके काम आया और आप किसी फाउंडेशन या संस्था से जोड़ने में मदद करना चाहते हैं, तो मुझे खुशी होगी। <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · अच्छा दिन (या रात) हो, जहाँ भी हो। 🌍',
+  miguel_p2:'अगर यह आपके काम आया और आप किसी फाउंडेशन या संस्था से जोड़ने में मदद करना चाहते हैं, तो मुझे खुशी होगी। <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · अच्छा दिन (या रात) हो, जहाँ भी हो। 🌍',
   miguel_ps:'P.S. — मैं वनीकरण के किसी प्रोजेक्ट में भी शामिल होना चाहूँगा। मुझे सच में प्रकृति से बहुत प्यार है। अगर आपके पास कोई ज़मीन है जिसे आप दोबारा हरा-भरा करना चाहते हैं, तो संपर्क करें। 🌱',
   step_convert:'{from} को {to} में बदलें {via} के ज़रिए',step_you_give:'आप भेजते हैं: {amount} {currency}',step_you_get:'आपको मिलेगा: ≈{amount} {currency}',step_fee:'शुल्क: {fee}%',step_time:'समय: ≈{time}',
   ds_title:'30+ डेटा स्रोत',ds_sub:'हर खोज सभी स्रोतों की जाँच करती है। कोई एफिलिएट कमीशन नहीं, कोई छिपा मार्जिन नहीं।',

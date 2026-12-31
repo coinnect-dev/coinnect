@@ -56,7 +56,7 @@ I18N['vi']={
   corridor_title:'Đề xuất hành lang',corridor_from:'Từ (vd. USD)',corridor_to:'Đến (vd. VND)',
   corridor_note:'Ghi chú (tùy chọn)',submit:'Gửi',cancel:'Hủy',thanks:'Cảm ơn! Chúng tôi sẽ xem xét.',
   miguel_p1:'Dự án này bắt đầu khi tôi thất nghiệp. Vẫn do một người duy trì — tôi, Miguel.',
-  miguel_p2:'Nếu điều này hữu ích và bạn muốn giúp kết nối tôi với một quỹ hỗ trợ cơ sở hạ tầng tài chính mở, tôi rất muốn nghe từ bạn. <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · Chúc một ngày (hoặc đêm) tốt lành, dù bạn ở đâu. 🌍',
+  miguel_p2:'Nếu điều này hữu ích và bạn muốn giúp kết nối tôi với một quỹ hỗ trợ cơ sở hạ tầng tài chính mở, tôi rất muốn nghe từ bạn. <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · Chúc một ngày (hoặc đêm) tốt lành, dù bạn ở đâu. 🌍',
   miguel_ps:'P.S. — Tôi cũng rất muốn tham gia một dự án lâm nghiệp. Tôi thực sự yêu thiên nhiên. Nếu bạn có mảnh đất muốn trồng lại cây, hãy liên hệ. 🌱',
   step_convert:'Chuyển đổi {from} sang {to} qua {via}',step_you_give:'Bạn gửi: {amount} {currency}',step_you_get:'Bạn nhận: ≈{amount} {currency}',step_fee:'Phí: {fee}%',step_time:'Thời gian: ≈{time}',
   ds_title:'30+ nguồn dữ liệu',ds_sub:'Mỗi tìm kiếm đều kiểm tra tất cả các nguồn. Không hoa hồng liên kết, không phí ẩn.',

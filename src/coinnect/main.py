@@ -690,7 +690,7 @@ async def llms_txt():
 @app.get("/.well-known/security.txt", include_in_schema=False)
 async def security_txt():
     content = (
-        "Contact: mailto:miguel@coinnect.bot\n"
+        "Contact: mailto:security@coinnect.bot\n"
         "Scope: https://coinnect.bot\n"
         "Policy: https://coinnect.bot/#api\n"
         "Preferred-Languages: en, es\n"
@@ -714,7 +714,7 @@ async def well_known_agent():
         "url": "https://coinnect.bot",
         "version": "2026.11.02.2",
         "license": "MIT",
-        "contact": "miguel@coinnect.bot",
+        "contact": "hello@coinnect.bot",
         "capabilities": {
             "protocols": ["REST/JSON", "MCP", "OpenAI Tool Use", "Anthropic Tool Use"],
             "authentication": [
@@ -859,8 +859,8 @@ code{background:#f1f5f9;padding:.15rem .4rem;border-radius:4px;font-size:.85rem}
 <h2>How rankings work</h2>
 <p style="font-size:.9rem;color:#6b7280">Routes are ranked by total cost to the recipient (fees + exchange rate spread). We do not accept affiliate commissions, paid placements, or sponsored rankings. Ever. <a href="https://github.com/coinnect-dev/coinnect/blob/main/docs/LISTING_STANDARD.md">Full listing standard →</a></p>
 
-<a href="mailto:miguel@coinnect.bot?subject=Get%20listed%20on%20Coinnect&body=Provider%20name:%0ACorridor(s):%0APricing%20page%20URL:%0AAPI%20docs%20(if%20available):" class="cta">Apply to get listed</a>
-<p style="font-size:.8rem;color:#9ca3af;margin-top:.5rem">Or email miguel@coinnect.bot with your provider name, corridors, and pricing page URL.</p>
+<a href="mailto:hello@coinnect.bot?subject=Get%20listed%20on%20Coinnect&body=Provider%20name:%0ACorridor(s):%0APricing%20page%20URL:%0AAPI%20docs%20(if%20available):" class="cta">Apply to get listed</a>
+<p style="font-size:.8rem;color:#9ca3af;margin-top:.5rem">Or email hello@coinnect.bot with your provider name, corridors, and pricing page URL.</p>
 
 </body></html>""")
 

@@ -4,7 +4,7 @@
 
 If you discover a security vulnerability in Coinnect, please report it responsibly:
 
-**Email:** miguel@coinnect.bot
+**Email:** security@coinnect.bot
 
 **Subject line:** `[SECURITY] Brief description`
 
@@ -39,5 +39,5 @@ We gratefully acknowledge security researchers who report vulnerabilities respon
 
 ## Security Contact
 
-- **Email:** miguel@coinnect.bot
+- **Email:** security@coinnect.bot
 - **security.txt:** https://coinnect.bot/.well-known/security.txt

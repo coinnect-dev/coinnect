@@ -80,7 +80,7 @@ en:{
   corridor_title:'Suggest a corridor',corridor_from:'From (e.g. USD)',corridor_to:'To (e.g. PKR)',
   corridor_note:'Note (optional)',submit:'Submit',cancel:'Cancel',thanks:'Thanks! We\'ll look into it.',
   miguel_p1:'This started as my unemployment project. It\'s still maintained by one person — me, Miguel.',
-  miguel_p2:'If this grew useful to you and you\'d like to help connect me with a foundation or institution that supports open financial infrastructure, I\'d love to hear from you. <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · Have a nice day (or night, wherever you are). 🌍',
+  miguel_p2:'If this grew useful to you and you\'d like to help connect me with a foundation or institution that supports open financial infrastructure, I\'d love to hear from you. <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · Have a nice day (or night, wherever you are). 🌍',
   miguel_ps:'P.S. — I\'d also love to get involved in a forestry project. I genuinely love nature. If you have a piece of land you\'d like to replant, reach out — let\'s think of a plan to get the resources together. 🌱',
   step_convert:'Convert {from} to {to} via {via}',step_you_give:'You give: {amount} {currency}',step_you_get:'You get: ≈{amount} {currency}',step_fee:'Fee: {fee}%',step_time:'Time: ≈{time}',
   ds_title:'30+ data sources',ds_sub:'Every search checks all sources. No affiliate fees, no hidden markup.',

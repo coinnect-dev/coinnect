@@ -56,7 +56,7 @@ I18N['id']={
   corridor_title:'Sarankan koridor',corridor_from:'Dari (mis. USD)',corridor_to:'Ke (mis. IDR)',
   corridor_note:'Catatan (opsional)',submit:'Kirim',cancel:'Batal',thanks:'Terima kasih! Kami akan melihatnya.',
   miguel_p1:'Ini dimulai sebagai proyek saya saat menganggur. Masih dikelola oleh satu orang — saya, Miguel.',
-  miguel_p2:'Jika ini berguna bagi Anda dan ingin membantu menghubungkan saya dengan yayasan yang mendukung infrastruktur keuangan terbuka, saya senang mendengarnya. <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · Semoga harimu (atau malammu) menyenangkan. 🌍',
+  miguel_p2:'Jika ini berguna bagi Anda dan ingin membantu menghubungkan saya dengan yayasan yang mendukung infrastruktur keuangan terbuka, saya senang mendengarnya. <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · Semoga harimu (atau malammu) menyenangkan. 🌍',
   miguel_ps:'P.S. — Saya juga ingin sekali terlibat dalam proyek kehutanan. Saya benar-benar mencintai alam. Jika kamu punya lahan yang ingin dihijaukan, hubungi saya. 🌱',
   step_convert:'Konversi {from} ke {to} melalui {via}',step_you_give:'Anda kirim: {amount} {currency}',step_you_get:'Anda terima: ≈{amount} {currency}',step_fee:'Biaya: {fee}%',step_time:'Waktu: ≈{time}',
   ds_title:'30+ sumber data',ds_sub:'Setiap pencarian memeriksa semua sumber. Tanpa komisi afiliasi, tanpa margin tersembunyi.',

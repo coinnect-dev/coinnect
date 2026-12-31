@@ -56,7 +56,7 @@ I18N['bn']={
   corridor_title:'করিডোর সুপারিশ করুন',corridor_from:'থেকে (যেমন USD)',corridor_to:'পর্যন্ত (যেমন BDT)',
   corridor_note:'নোট (ঐচ্ছিক)',submit:'জমা দিন',cancel:'বাতিল করুন',thanks:'ধন্যবাদ! আমরা দেখব।',
   miguel_p1:'এটি আমার বেকারত্বকালীন প্রকল্প হিসেবে শুরু হয়েছিল। এখনও একজনই এটি চালাচ্ছেন — আমি, Miguel।',
-  miguel_p2:'যদি এটি আপনার কাজে লেগেছে এবং আপনি আমাকে কোনো ফাউন্ডেশনের সাথে যোগাযোগ করিয়ে দিতে চান, আমি শুনতে চাইব। <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · ভালো দিন (বা রাত) কাটুক। 🌍',
+  miguel_p2:'যদি এটি আপনার কাজে লেগেছে এবং আপনি আমাকে কোনো ফাউন্ডেশনের সাথে যোগাযোগ করিয়ে দিতে চান, আমি শুনতে চাইব। <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · ভালো দিন (বা রাত) কাটুক। 🌍',
   miguel_ps:'P.S. — আমি একটি বনায়ন প্রকল্পে জড়িত হতেও ভালোবাসব। যদি আপনার কাছে এমন জমি থাকে যেখানে আবার গাছ লাগাতে চান, যোগাযোগ করুন। 🌱',
   step_convert:'{from} থেকে {to} তে রূপান্তর করুন {via} এর মাধ্যমে',step_you_give:'আপনি পাঠান: {amount} {currency}',step_you_get:'আপনি পাবেন: ≈{amount} {currency}',step_fee:'ফি: {fee}%',step_time:'সময়: ≈{time}',
   ds_title:'৩০+ ডেটা উৎস',ds_sub:'প্রতিটি অনুসন্ধান সব উৎস পরীক্ষা করে। কোনো অ্যাফিলিয়েট কমিশন নেই, কোনো লুকানো মার্জিন নেই।',

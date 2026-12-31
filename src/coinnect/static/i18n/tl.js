@@ -56,7 +56,7 @@ I18N['tl']={
   corridor_title:'Magmungkahi ng corridor',corridor_from:'Mula sa (hal. USD)',corridor_to:'Patungo sa (hal. PHP)',
   corridor_note:'Tala (opsyonal)',submit:'Isumite',cancel:'Kanselahin',thanks:'Salamat! Titingnan namin ito.',
   miguel_p1:'Nagsimula ito bilang aking proyekto noong nawalan ako ng trabaho. Isinasapanatili pa rin ito ng isang tao — ako, si Miguel.',
-  miguel_p2:'Kung nakatulong ito at gusto mong tulungan akong makakonekta sa isang pundasyon na sumusuporta sa bukas na imprastraktura sa pananalapi, gustong-gusto kong marinig ka. <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · Magandang araw (o gabi), saan ka man naroroon. 🌍',
+  miguel_p2:'Kung nakatulong ito at gusto mong tulungan akong makakonekta sa isang pundasyon na sumusuporta sa bukas na imprastraktura sa pananalapi, gustong-gusto kong marinig ka. <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · Magandang araw (o gabi), saan ka man naroroon. 🌍',
   miguel_ps:'P.S. — Gusto ko ring lubos na makisali sa isang proyektong pangkagubatan. Talagang mahal ko ang kalikasan. Kung mayroon kang lupang gustong muling itaniman, makipag-ugnayan sa akin. 🌱',
   step_convert:'I-convert ang {from} sa {to} sa pamamagitan ng {via}',step_you_give:'Ipapadala mo: {amount} {currency}',step_you_get:'Matatanggap mo: ≈{amount} {currency}',step_fee:'Bayad: {fee}%',step_time:'Oras: ≈{time}',
   ds_title:'30+ pinagkukunan ng datos',ds_sub:'Bawat paghahanap ay sinusuri ang lahat ng pinagkukunan. Walang affiliate na komisyon, walang nakatagong margin.',

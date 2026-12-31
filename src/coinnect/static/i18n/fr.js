@@ -56,7 +56,7 @@ I18N['fr']={
   corridor_title:'Proposer un corridor',corridor_from:'De (ex. EUR)',corridor_to:'Vers (ex. XOF)',
   corridor_note:'Note (optionnel)',submit:'Envoyer',cancel:'Annuler',thanks:'Merci! Nous allons y jeter un œil.',
   miguel_p1:'Cela a commencé comme mon projet pendant ma période de chômage. Il est toujours maintenu par une seule personne — moi, Miguel.',
-  miguel_p2:'Si cela vous a été utile et que vous souhaitez m\'aider à entrer en contact avec une fondation ou une institution qui soutient l\'infrastructure financière ouverte, j\'adorerais vous entendre. <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · Bonne journée (ou bonne nuit, où que vous soyez). 🌍',
+  miguel_p2:'Si cela vous a été utile et que vous souhaitez m\'aider à entrer en contact avec une fondation ou une institution qui soutient l\'infrastructure financière ouverte, j\'adorerais vous entendre. <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · Bonne journée (ou bonne nuit, où que vous soyez). 🌍',
   miguel_ps:'P.S. — Je rêve aussi de m\'impliquer dans un projet de reboisement. J\'aime profondément la nature. Si vous avez un terrain que vous souhaitez replanter, contactez-moi — réfléchissons ensemble à la façon d\'obtenir les ressources. 🌱',
   step_convert:'Convertir {from} en {to} via {via}',step_you_give:'Vous envoyez: {amount} {currency}',step_you_get:'Vous recevez: ≈{amount} {currency}',step_fee:'Frais: {fee}%',step_time:'Durée: ≈{time}',
   ds_title:'30+ sources de données',ds_sub:'Chaque recherche interroge toutes les sources. Aucune commission d\'affiliation ni marge cachée.',

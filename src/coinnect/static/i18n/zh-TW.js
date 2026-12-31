@@ -58,7 +58,7 @@ I18N['zh-TW']={
   corridor_title:'推薦匯款通道',corridor_from:'從（例如 USD）',corridor_to:'到（例如 PKR）',
   corridor_note:'備註（選填）',submit:'送出',cancel:'取消',thanks:'謝謝！我們會盡快處理。',
   miguel_p1:'這個專案始於我的待業期間。至今仍由一個人維護——我，Miguel。',
-  miguel_p2:'如果這個工具對你有用，而你恰好能幫我聯繫到支持開放金融基礎設施的基金會或機構，我非常樂意聽到你的消息。<a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · 祝你有美好的一天（或夜晚，無論你在哪裡）。🌍',
+  miguel_p2:'如果這個工具對你有用，而你恰好能幫我聯繫到支持開放金融基礎設施的基金會或機構，我非常樂意聽到你的消息。<a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · 祝你有美好的一天（或夜晚，無論你在哪裡）。🌍',
   miguel_ps:'P.S. — 我也很想參與一個造林專案。我由衷熱愛大自然。如果你有一片想要重新種樹的土地，請聯繫我——讓我們一起想辦法籌集資源。🌱',
   step_convert:'透過 {via} 將 {from} 兌換為 {to}',step_you_give:'你付出：{amount} {currency}',step_you_get:'你取得：≈{amount} {currency}',step_fee:'手續費：{fee}%',step_time:'耗時：≈{time}',
   ds_title:'30+ 個資料源',ds_sub:'每次搜尋都會查詢所有資料源。無佣金，無隱藏加價。',

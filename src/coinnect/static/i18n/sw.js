@@ -56,7 +56,7 @@ I18N['sw']={
   corridor_title:'Pendekeza njia mpya',corridor_from:'Kutoka (mfano USD)',corridor_to:'Kwenda (mfano KES)',
   corridor_note:'Kumbuka (hiari)',submit:'Wasilisha',cancel:'Ghairi',thanks:'Asante! Tutaangalia hilo.',
   miguel_p1:'Hii ilianza kama mradi wangu wakati wa ukosefu wa kazi. Bado inadumishwa na mtu mmoja — mimi, Miguel.',
-  miguel_p2:'Ikiwa imekusaidia na ungependa kunisaidia kuunganika na msingi unaounga mkono miundombinu ya fedha wazi, ningefurahi kusikia kutoka kwako. <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · Siku njema (au usiku mwema), popote ulipo. 🌍',
+  miguel_p2:'Ikiwa imekusaidia na ungependa kunisaidia kuunganika na msingi unaounga mkono miundombinu ya fedha wazi, ningefurahi kusikia kutoka kwako. <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · Siku njema (au usiku mwema), popote ulipo. 🌍',
   miguel_ps:'P.S. — Ningependa pia kushiriki katika mradi wa misitu. Napenda sana asili. Kama una kipande cha ardhi unachotaka kupanda miti tena, nipigie. 🌱',
   step_convert:'Badilisha {from} kuwa {to} kupitia {via}',step_you_give:'Unatuma: {amount} {currency}',step_you_get:'Unapokea: ≈{amount} {currency}',step_fee:'Ada: {fee}%',step_time:'Muda: ≈{time}',
   ds_title:'Vyanzo 30+ vya data',ds_sub:'Kila utafutaji hukagua vyanzo vyote. Hakuna kamisheni ya ushirika, hakuna margin zilizofichwa.',

@@ -56,7 +56,7 @@ I18N['de']={
   corridor_title:'Einen Korridor vorschlagen',corridor_from:'Von (z.B. USD)',corridor_to:'Bis (z.B. PKR)',
   corridor_note:'Hinweis (optional)',submit:'Absenden',cancel:'Abbrechen',thanks:'Danke! Wir schauen uns das an.',
   miguel_p1:'Das begann als mein Arbeitslosenprojekt. Es wird immer noch von einer Person gepflegt — mir, Miguel.',
-  miguel_p2:'Wenn dies für Sie nützlich war und Sie mir helfen möchten, Kontakt zu einer Stiftung herzustellen, die offene Finanzinfrastruktur unterstützt, würde ich mich freuen, von Ihnen zu hören. <a href="mailto:miguel@coinnect.bot" class="text-cyan-500 hover:underline">miguel@coinnect.bot</a> · Einen schönen Tag (oder Abend), wo auch immer Sie sind. 🌍',
+  miguel_p2:'Wenn dies für Sie nützlich war und Sie mir helfen möchten, Kontakt zu einer Stiftung herzustellen, die offene Finanzinfrastruktur unterstützt, würde ich mich freuen, von Ihnen zu hören. <a href="mailto:hello@coinnect.bot" class="text-cyan-500 hover:underline">hello@coinnect.bot</a> · Einen schönen Tag (oder Abend), wo auch immer Sie sind. 🌍',
   miguel_ps:'P.S. — Ich würde mich auch sehr gerne an einem Forstprojekt beteiligen. Ich liebe die Natur wirklich. Wenn du ein Stück Land hast, das du wieder bepflanzen möchtest, melde dich. 🌱',
   step_convert:'{from} in {to} umwandeln über {via}',step_you_give:'Sie senden: {amount} {currency}',step_you_get:'Sie erhalten: ≈{amount} {currency}',step_fee:'Gebühr: {fee}%',step_time:'Dauer: ≈{time}',
   ds_title:'30+ Datenquellen',ds_sub:'Jede Suche prüft alle Quellen. Keine Affiliate-Provisionen, keine versteckten Aufschläge.',
